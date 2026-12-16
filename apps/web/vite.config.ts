@@ -11,9 +11,9 @@ export default defineConfig({
       manifest: {
         name: "Sorted",
         short_name: "Sorted",
-        description: "Your kitchen, sorted. Plan meals with your cook without the morning phone call.",
-        theme_color: "#2E6A4E",
-        background_color: "#F5F4EF",
+        description: "Pick the food, your cook checks it on WhatsApp, you buy what is missing. No morning phone call.",
+        theme_color: "#A4420F",
+        background_color: "#FBF6EE",
         display: "standalone",
         start_url: "/",
         icons: [

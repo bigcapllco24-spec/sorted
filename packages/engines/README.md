@@ -9,11 +9,11 @@ Nothing in here touches the database, WhatsApp or the network, so:
 
 Imports between files use explicit `.ts` extensions so Deno can load them as-is.
 
-| Folder | Owns | Step |
-| --- | --- | --- |
-| `mapping/` | house codes, joining, cook-home links, "which home is this message about?" | 1 |
-| `catalog/` | item names in every language, diet flags from ingredients, catalog checks | 1 |
-| `ledger/` | stock levels, cooking a dish, daily use on read, freshness, undo | 1 (rules), 2 (screens) |
-| `conversation/`, `voice/` | the WhatsApp bot and understanding the cook | 3 |
-| `suggestions/` | what to cook | 4 |
-| `shopping/`, `scheduler/` | shopping list, prices, timed nudges | 5 |
+| Folder | Owns |
+| --- | --- |
+| `days/` | India time, the cook's working days, the next cooking day, the check deadline |
+| `meals/` | meal states, what the family sees on Home, which meals a missing item is for |
+| `conversation/` | everything the bot says to the cook, and what it does with her answers |
+| `voice/` | reading short notes like "paneer nahi hai, rajma thoda hai" without AI |
+| `mapping/` | house codes, usernames, "which home is this message about?" |
+| `catalog/` | item names in every language, diet flags, catalog checks |
