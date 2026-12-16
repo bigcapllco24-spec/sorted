@@ -46,5 +46,10 @@ The bot uses the `bot_*` functions, which only the server can call.
    ```sql
    select cron.schedule('bot-worker', '* * * * *', $$select net.http_post('https://<ref>.supabase.co/functions/v1/bot-worker', '{}'::jsonb, headers => '{"x-worker-secret":"<WORKER_SECRET>"}'::jsonb)$$);
    ```
-6. **Web app** (Vercel, from `apps/web`): set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and
+6. **Web app on GitHub Pages** (`.github/workflows/pages.yml`): in the repo, Settings > Pages >
+   Source: "GitHub Actions". Then Settings > Secrets and variables > Actions > Variables, add
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the public anon key, never the service key) and
    `VITE_SORTED_WHATSAPP` (Sorted's WhatsApp number, digits only, for the cook's QR code).
+   Every change to `main` republishes the app at `https://<owner>.github.io/sorted/`.
+   GitHub Pages needs a public repo, or GitHub Pro for a private one. Vercel also works
+   (`apps/web/vercel.json`), with the same three settings.

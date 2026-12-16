@@ -29,7 +29,7 @@ export function Settings() {
       setError(friendlyError(e));
     }
   };
-  const joinLink = `${location.origin}/join?code=${f.household.house_code}`;
+  const joinLink = `${location.origin}${import.meta.env.BASE_URL}join?code=${f.household.house_code}`;
 
   return (
     <div className="page">
