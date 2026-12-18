@@ -260,7 +260,9 @@ function Cart({ f, z, onBack, go }: { f: HomeFacts; z: ZeptoFacts; onBack: () =>
     setAsked(term);
     setFound(null);
     const r = await tap<{ products: Ranked[] }>("search", { q: term });
-    setFound(r?.products ?? []);
+    // The person is choosing, so every pack is shown, cheapest first; things that aren't it go last.
+    const all = r?.products ?? [];
+    setFound([...all.filter((p) => p.fits).sort((a, b) => a.pricePaise - b.pricePaise), ...all.filter((p) => !p.fits)]);
   };
   const add = async (p: Ranked) => {
     const { fits: _f, why: _w, ...product } = p;
@@ -374,14 +376,15 @@ function Cart({ f, z, onBack, go }: { f: HomeFacts; z: ZeptoFacts; onBack: () =>
           <input placeholder="Search Zepto, e.g. paneer" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search Zepto" enterKeyHint="search" />
           <span className="zp-tag">Zepto</span>
         </form>
-        {asked && <span className="zp-lbl">{found === null ? `Looking for ${asked} on Zepto…` : found.length ? `${asked} on Zepto now` : `Zepto has no ${asked} near you right now`}</span>}
+        {asked && <span className="zp-lbl">{found === null ? `Looking for ${asked} on Zepto…` : found.length ? `${asked} on Zepto now · cheapest first · tap one to add` : `Zepto has no ${asked} near you right now`}</span>}
         {found?.map((p, n) => (
           <button key={p.variantId} className="zp-opt" disabled={busy !== null || !p.inStock} onClick={() => add(p)}>
             <Thumb src={p.image} n={n} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <strong>{p.name}</strong>
+              <strong>{p.name}</strong> {n === 0 && p.fits && found.filter((x) => x.fits).length > 1 && <span className="zp-badge">Cheapest</span>}
+              {p.why === "Bought before" && <span className="zp-badge">You buy this</span>}
               <br />
-              <span className="zp-sub">{[p.pack, p.inStock ? p.why.toLowerCase() : "out of stock"].filter(Boolean).join(" · ")}</span>
+              <span className="zp-sub">{[p.pack, !p.inStock ? "out of stock" : p.fits ? perUnit(p)?.text : p.why.toLowerCase()].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="zp-price">{paiseText(p.pricePaise)}</span>
           </button>
