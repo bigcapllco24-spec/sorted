@@ -19,7 +19,11 @@ page.on("dialog", (d) => d.accept());
 let n = 0;
 const shot = async (name) => {
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`, fullPage: true });
+  // Grow the window to the page's height first, so the floating bottom bar is drawn at the bottom.
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: 390, height: Math.max(844, h) });
+  await page.screenshot({ path: `${OUT}/${String(++n).padStart(2, "0")}-${name}.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
 };
 const click = (text) => page.getByRole("button", { name: text, exact: false }).first().click();
 const see = (text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 8000 });
