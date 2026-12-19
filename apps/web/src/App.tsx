@@ -16,6 +16,7 @@ import { Eaten } from "./family/Eaten";
 import { Dish } from "./family/Dish";
 import { Zepto } from "./family/Zepto";
 import { HoldForFeedback } from "./family/Feedback";
+import { useCatalog } from "./lib/data";
 import { Groceries } from "./family/Groceries";
 import { useFacts } from "./lib/data";
 import { useSession } from "./lib/session";
@@ -101,6 +102,7 @@ function Family() {
   return (
     <>
     {step >= 3 && <HoldForFeedback householdId={facts.data.household.id} />}
+      {step >= 3 && <LoadCatalog />}
     <Routes>
       <Route path="/setup/:step" element={<Setup />} />
       <Route path="/create" element={<CreateHome />} />
@@ -148,4 +150,10 @@ function NotConnected() {
       </div>
     </div>
   );
+}
+
+/** Starts loading Sorted's dishes as soon as the home opens, so Pick food doesn't wait for them. */
+function LoadCatalog() {
+  useCatalog();
+  return null;
 }
