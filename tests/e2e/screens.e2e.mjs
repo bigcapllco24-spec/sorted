@@ -59,10 +59,16 @@ async function screen(page, name) {
     }
     return worst && { ...worst, barTop: top };
   });
+  // One bar at the bottom, never two: a screen has the tab bar or a fixed button, not both.
+  const twoBars = await page.evaluate(() => {
+    const seen = (q) => [...document.querySelectorAll(q)].some((e) => e.getBoundingClientRect().height > 0);
+    return seen(".nav") && seen(".bottom-bar");
+  });
+  if (twoBars) problems.push(`${name}: two bars at the bottom, the tab bar and a fixed button`);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   if (wide) problems.push(`${name}: wider than the screen, it scrolls sideways`);
   if (bad) problems.push(`${name}: "${bad.text}" ends at ${Math.round(bad.bottom)}px, under a bar that starts at ${Math.round(bad.barTop)}px`);
-  console.log(`${bad || wide ? "XX" : "ok"}  ${name}`);
+  console.log(`${bad || wide || twoBars ? "XX" : "ok"}  ${name}`);
 }
 
 // Signed out.
@@ -118,6 +124,11 @@ async function screen(page, name) {
     await page.goto(APP + path);
     await screen(page, name);
   }
+  // Signing out asks first.
+  await page.goto(`${APP}/settings`);
+  await page.getByRole("button", { name: "Sign out on this phone" }).click();
+  await screen(page, "settings-sign-out-asks");
+  await page.getByRole("button", { name: "Stay signed in" }).click();
   await sizes(page, [["/", "today"], ["/week", "week"], ["/money", "money"], ["/pick", "pick"]]);
   const meal = (await db.query("select id from public.meals where household_id = $1 order by date limit 1", [home])).rows[0];
   if (meal) {
@@ -162,5 +173,5 @@ async function screen(page, name) {
 
 await browser.close();
 await db.end();
-console.log(problems.length ? `\n${problems.length} screen(s) have something under a bar:\n${problems.join("\n")}` : "\nNothing sits under a bar on any screen.");
+console.log(problems.length ? `\n${problems.length} problem(s):\n${problems.join("\n")}` : "\nNothing sits under a bar and no screen has two bars.");
 process.exit(problems.length ? 1 : 0);

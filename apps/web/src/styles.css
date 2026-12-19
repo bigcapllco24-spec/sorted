@@ -438,3 +438,9 @@ body:has(.nav) .page:has(.bottom-bar) { padding-bottom: calc(270px + env(safe-ar
 /* Pick food: "not cooking" and staples come first, kept compact */
 .card.not-cooking, .card.staples { padding: 12px 14px; gap: 8px; }
 .card.staples .chips .chip { font-weight: 700; }
+
+/* Easy to tap: text links and small toggles get a finger-sized touch area (44px) without changing how
+   they look. */
+.link, .dish-link, .card-head a, .card summary { position: relative; }
+.link::after, .dish-link::after, .card-head a::after, .card summary::after { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 44px; transform: translateY(-50%); }
+.toggle2 button { min-height: 44px; }

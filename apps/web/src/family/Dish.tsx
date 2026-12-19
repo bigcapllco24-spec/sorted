@@ -9,7 +9,7 @@ import { dayLabel, isLocked, ist, menuLine, normalizeName, peopleFor, type Famil
 import { useSession } from "../lib/session";
 import { plateFor, rupees, useFood } from "../lib/food";
 import { amountText, type Plate } from "../lib/engines";
-import { FamilyNav, RateDish, cookOf, useRun } from "./common";
+import { RateDish, cookOf, useRun } from "./common";
 
 const keyOf = (i: { item_id: string | null; name: string }) => i.item_id ?? i.name.toLowerCase();
 const MADE = { less: "less than usual", same: "the usual amount", more: "more than usual" } as const;
@@ -23,10 +23,9 @@ export function Dish() {
   const d = m?.dishes.find((x) => x.position === Number(position)) as FamilyDish | undefined;
   if (!m || !d) {
     return (
-      <div className="page">
+      <div className="page no-nav">
         <Top back="/" title="Dish" />
         <div className="note">This dish is no longer in the plan.</div>
-        <FamilyNav />
       </div>
     );
   }
@@ -87,7 +86,7 @@ function DishInner({ f, m, d }: { f: HomeFacts; m: MealRow; d: FamilyDish }) {
     );
 
   return (
-    <div className="page">
+    <div className="page no-nav">
       <Top back title={d.name} />
       <span className="small muted">
         {when} · for {peopleFor(f, m)} {peopleFor(f, m) === 1 ? "person" : "people"}
@@ -201,14 +200,12 @@ function DishInner({ f, m, d }: { f: HomeFacts; m: MealRow; d: FamilyDish }) {
             <br />“{menuLine(f, preview)}”
           </div>
           <ErrorNote error={error} />
+          <button className="btn" disabled={!changed || busy} onClick={save}>
+            {busy ? "Saving…" : `Save, ${cook} sees it`}
+          </button>
           <Link className="link center" to={`/pick/${m.date}/${m.meal}`}>
             Change the whole meal instead
           </Link>
-          <div className="bottom-bar">
-            <button className="btn" disabled={!changed || busy} onClick={save}>
-              {busy ? "Saving…" : `Save, ${cook} sees it`}
-            </button>
-          </div>
         </>
       )}
       {toast.node}

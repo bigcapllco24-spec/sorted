@@ -97,7 +97,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
   const days = Array.from({ length: 9 }, (_, i) => addDays(today, i));
   return (
     <div className="page">
-      <Top back="/" title="Pick food" />
+      <Top back title="Pick food" />
       <div className="days">
         {days.map((d) => {
           const offDay = f.schedule && !isCookDay(d, f.schedule);
@@ -181,7 +181,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
           <ErrorNote error={error} />
           <div className="bottom-bar">
             <button className="btn" disabled={busy || (!chosen.length && !startKeys.length)} onClick={() => save()}>
-              {busy ? "Saving…" : chosen.length ? `Save ${dayLabel(date, today)} ${meal}` : "Clear this meal"}
+              {busy ? "Saving…" : chosen.length ? `Save ${dayLabel(date, today)} ${meal}` : startKeys.length ? "Clear this meal" : "Pick a dish to save"}
             </button>
           </div>
         </>
