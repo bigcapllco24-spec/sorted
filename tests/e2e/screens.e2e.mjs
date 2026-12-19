@@ -118,7 +118,19 @@ async function screen(page, name) {
   await page.getByText("Jeera rice", { exact: true }).first().click();
   await screen(page, "pick-chosen");
   await page.getByRole("button", { name: /^Save / }).click();
+  // When the cook won't check a meal, saving the day's last meal leads straight to "is there
+  // enough at home?", with how much of each thing the food needs.
   await page.waitForTimeout(800);
+  // One-tap staples for tonight.
+  await page.goto(`${APP}/pick/${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)}/dinner`);
+  await page.getByRole("button", { name: "+ Roti" }).click();
+  await page.getByRole("button", { name: "+ Rice" }).click();
+  await screen(page, "pick-staples-today");
+  await page.getByRole("button", { name: /^Save / }).click();
+  await page.waitForURL(/\/check\//);
+  await page.getByText(/about .+ needed/).first().waitFor();
+  await screen(page, "check-staples-today");
+  await page.waitForTimeout(300);
 
   for (const [path, name] of [["/", "today"], ["/week", "week"], ["/table", "table"], ["/kitchen", "kitchen"], ["/list", "list"], ["/zepto", "zepto"], ["/money", "money"], ["/eat", "what-we-ate"], ["/settings", "settings"], ["/settings/cook", "settings-cook"]]) {
     await page.goto(APP + path);

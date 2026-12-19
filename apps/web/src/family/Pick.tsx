@@ -86,7 +86,8 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
       }
       await refresh();
       const next = mealsOfDay(f, date).find((m) => m.meal !== meal && !m.dishes.length && !m.no_cooking && meals.indexOf(m.meal) > meals.indexOf(meal));
-      nav(next ? `/pick/${date}/${next.meal}` : late && cookComes && date !== today ? `/check/${date}` : "/", { replace: true });
+      const picked = noCooking === undefined && chosen.length > 0;
+      nav(next ? `/pick/${date}/${next.meal}` : picked && (late || !cookComes) ? `/check/${date}` : "/", { replace: true });
     } catch (e) {
       setError(friendlyError(e));
     } finally {
