@@ -61,7 +61,8 @@ revoke execute on function public.set_meal_spice(uuid, date, text, text) from pu
 grant execute on function public.set_meal_spice(uuid, date, text, text) to authenticated, service_role;
 
 -- The cook's facts and the family's facts, as before, with the meal's spice. The family's also
--- lists the home's members.
+-- lists the home's members. Since the cook-gender change, the long family function is
+-- private.home_facts_core; public.home_facts wraps it and adds the cook's gender.
 create or replace function private.cook_home_facts(p_link uuid)
 returns jsonb language sql stable security definer set search_path = ''
 as $$
@@ -98,7 +99,7 @@ as $$
 $$;
 revoke execute on function private.cook_home_facts(uuid) from public, anon, authenticated;
 
-create or replace function public.home_facts(p_household uuid)
+create or replace function private.home_facts_core(p_household uuid)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -190,3 +191,4 @@ begin
   );
 end;
 $$;
+revoke execute on function private.home_facts_core(uuid) from public, anon, authenticated;

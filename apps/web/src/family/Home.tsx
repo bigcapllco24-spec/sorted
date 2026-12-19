@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Icon, useToast } from "../components/ui";
 import { Plates } from "../components/Plate";
 import { rpc, useFacts } from "../lib/data";
-import { homeSummary, ist, mealsToRate, notesFor, notesLine, payDue, peopleFor, rupeesText, monthName, type DayCards, type HomeFacts, type MealCard, type MealState } from "../lib/engines";
+import { homeSummary, ist, mealsToRate, notesFor, notesLine, payDue, peopleFor, pronouns, rupeesText, monthName, type DayCards, type HomeFacts, type MealCard, type MealState } from "../lib/engines";
 import { DishLinks, FamilyNav, RateDish, SettingsGear, capital, useRun } from "./common";
 import { checkMessage, todayMenu } from "../../../../packages/engines/src/conversation/cook.ts";
 import { useSession } from "../lib/session";
@@ -39,6 +39,7 @@ export function Home() {
   const s = homeSummary(f, now);
   const seen = active?.events_seen_at ? Date.parse(active.events_seen_at) : 0;
   const cook = f.cook?.name ?? "your cook";
+  const p = pronouns(f.cook?.gender);
 
   let action: { to: string; label: string; date: string } | null = null;
   if (s.headline.startsWith("Buy")) action = { to: "/list", label: "Open the list", date: s.next.date };
@@ -105,7 +106,7 @@ export function Home() {
 
       {f.cook && !f.cook.phone && (
         <div className="note">
-          {cook} isn't on Sorted's WhatsApp yet, so check the ingredients yourself for now. Once she agrees, <Link to="/settings/cook">add her number</Link>.
+          {cook} isn't on Sorted's WhatsApp yet, so check the ingredients yourself for now. Once {p.they} agree{p.s}, <Link to="/settings/cook">add {p.their} number</Link>.
         </div>
       )}
 
@@ -130,7 +131,7 @@ function DayCard({ title, day, cook, action }: { title: string; day: DayCards; c
           <Link to="/week">Week</Link>
         </div>
         {off ? (
-          <p className="muted">{day.cards[0]!.line}. Nothing to plan with her.</p>
+          <p className="muted">{day.cards[0]!.line}. Nothing to plan with {cook}.</p>
         ) : (
           day.cards.map((c) => <MealLine key={c.meal.meal} c={c} f={f} />)
         )}
