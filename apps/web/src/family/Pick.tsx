@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Chip, ErrorNote, Icon, Sheet, Top } from "../components/ui";
+import { Chip, ErrorNote, Icon, Sheet, Stepper, Top } from "../components/ui";
 import { rpc, useCatalog, useFacts, useHomeDishes, useRefreshFacts, type CatalogItem, type DishOption } from "../lib/data";
-import { addDays, checkDeadline, dayLabel, homeSummary, ist, isCookDay, isLocked, mealsOfDay, normalizeName, peopleFor, shortDay, whenLabel, type HomeFacts, type Meal, type NoCooking } from "../lib/engines";
+import { addDays, checkDeadline, dayLabel, homeSummary, ist, isCookDay, isLocked, mealsOfDay, normalizeName, notesFor, shortDay, whenLabel, type HomeFacts, type Meal, type NoCooking } from "../lib/engines";
 import { useSession } from "../lib/session";
-import { isNotAgain } from "./common";
+import { isNotAgain, useRun } from "./common";
 import { Plate } from "../components/Plate";
 import { plateFor, rupees, useFood } from "../lib/food";
 import { friendlyError } from "../lib/supabase";
@@ -46,6 +46,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
   const row = mealsOfDay(f, date).find((m) => m.meal === meal);
   const startKeys = (row?.dishes ?? []).map((d) => (d.home_dish_id ? `h:${d.home_dish_id}` : `d:${d.dish_id}`));
   const [chosen, setChosen] = useState<string[]>(startKeys);
+  const [spice, setSpice] = useState<Spice | null>(row?.spice ?? null);
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,7 +62,9 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
     return list.slice(0, q ? 60 : 200);
   }, [all, search, meal]);
 
-  const people = row ? peopleFor(f, row) : f.household.eaters;
+  const notes = notesFor(f, date, meal);
+  // The database works this out once the meal exists; before that, the same sum here.
+  const people = row?.people ?? Math.max(1, f.household.eaters - notes.filter((n) => n.kind === "out").length + notes.filter((n) => n.kind === "guest").reduce((n, x) => n + x.count, 0));
   /** "For 4 · about ₹180 · 480 kcal a plate", only when Sorted has the numbers for this dish. */
   const facts = (d: DishOption) => {
     if (!food) return null;
@@ -101,6 +104,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
       else {
         const dishes = chosen.map((k) => byKey.get(k)).filter(Boolean).map((d) => (d!.home_dish_id ? { home_dish_id: d!.home_dish_id } : { dish_id: d!.dish_id }));
         await rpc("plan_meal", { p_household: f.household.id, p_date: date, p_meal: meal, p_dishes: dishes });
+        if (dishes.length && spice !== (row?.spice ?? null)) await rpc("set_meal_spice", { p_household: f.household.id, p_date: date, p_meal: meal, p_spice: spice });
       }
       await refresh();
       const next = mealsOfDay(f, date).find((m) => m.meal !== meal && !m.dishes.length && !m.no_cooking && meals.indexOf(m.meal) > meals.indexOf(meal));
@@ -154,6 +158,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
             </div>
           </div>
 
+          <Eating f={f} date={date} meal={meal} people={people} spice={spice} setSpice={setSpice} when={date === today ? "today" : dayLabel(date, today)} cook={cook} />
           <div className="card staples">
             <span className="label">Everyday staples, one tap</span>
             <div className="chips">
@@ -220,6 +225,96 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
           }}
         />
       )}
+    </div>
+  );
+}
+
+type Spice = "mild" | "medium" | "hot";
+const SPICES: { id: Spice; label: string; heat: number }[] = [
+  { id: "mild", label: "Mild", heat: 1 },
+  { id: "medium", label: "Medium", heat: 2 },
+  { id: "hot", label: "Hot", heat: 3 },
+];
+
+function Chillies({ heat }: { heat: number }) {
+  return (
+    <span className="chillies" aria-hidden="true">
+      {[1, 2, 3].map((i) => (
+        <svg key={i} viewBox="0 0 12 12" width="10" height="10" className={i <= heat ? "" : "dim"}>
+          <path d="M2 10.5C3 6 5.5 3.6 8.4 3.6c.8 0 1.4.5 1.4 1.2C9.8 8 6.5 10.2 2 10.5z" fill="currentColor" />
+          <path d="M9 3.6c.2-1 .8-1.600 1.800-1.800" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+/** "Cooking for 4": tap a family member off for this meal, add guests, choose how spicy. */
+function Eating({ f, date, meal, people, spice, setSpice, when, cook }: { f: HomeFacts; date: string; meal: Meal; people: number; spice: Spice | null; setSpice: (s: Spice) => void; when: string; cook: string }) {
+  const { run, error, busy } = useRun();
+  const notes = notesFor(f, date, meal);
+  const out = new Set(notes.filter((n) => n.kind === "out").map((n) => n.member_id));
+  const guests = notes.find((n) => n.kind === "guest" && n.member_id === f.me?.id)?.count ?? 0;
+  const members = f.members ?? [];
+  const others = Math.max(0, f.household.eaters - members.length);
+  const outNames = members.filter((m) => out.has(m.id)).map((m) => m.name);
+  const args = { p_household: f.household.id, p_date: date, p_meal: meal };
+  return (
+    <div className="card eating">
+      <div className="row between">
+        <div className="stack tight">
+          <h3>Cooking for {people}</h3>
+          {outNames.length > 0 && (
+            <span className="small muted">
+              {outNames.join(" and ")} {outNames.length === 1 ? "is" : "are"} out {when === "today" ? "today" : `on ${when}`}
+            </span>
+          )}
+        </div>
+        <div className="row guests">
+          <span className="label">Guests</span>
+          <Stepper value={guests} min={0} max={10} onChange={(n) => !busy && run("set_meal_note", { ...args, p_kind: "guest", p_count: n })} />
+        </div>
+      </div>
+      {members.length > 0 && (
+        <div className="people">
+          {members.map((m) => {
+            const off = out.has(m.id);
+            return (
+              <button key={m.id} className={`person${off ? " off" : ""}`} aria-pressed={!off} disabled={busy} onClick={() => run("set_member_out", { ...args, p_member: m.id, p_out: !off })}>
+                <span className="avatar">{m.name[0]?.toUpperCase()}</span>
+                <span className="stack tight">
+                  <span className="pname">{m.name}</span>
+                  {off && <span className="psub">Out</span>}
+                </span>
+                {!off && (
+                  <span className="pcheck">
+                    <Icon name="check" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <span className="small muted">
+        Tap someone off if they're not eating.{others > 0 ? ` ${others} more at home ${others === 1 ? "is" : "are"} counted too.` : ""}
+      </span>
+      <ErrorNote error={error} />
+      <div className="row between spice-head">
+        <span className="spice-title">Spice</span>
+        <span className="small muted">{cook} sees this with the menu</span>
+      </div>
+      <div className="spices" role="group" aria-label="Spice">
+        {SPICES.map((x) => {
+          const on = (spice ?? "medium") === x.id;
+          return (
+            <button key={x.id} className={`spice${on ? " on" : ""}`} aria-pressed={on} onClick={() => setSpice(x.id)}>
+              <Chillies heat={x.heat} />
+              {x.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

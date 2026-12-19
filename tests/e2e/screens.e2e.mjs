@@ -125,9 +125,23 @@ async function screen(page, name) {
   await page.goto(`${APP}/pick/${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)}/dinner`);
   await page.getByRole("button", { name: "+ Roti" }).click();
   await page.getByRole("button", { name: "+ Rice" }).click();
+  // Who is eating and how spicy: tap the one family member off, add two guests, choose Mild.
+  await page.getByText("Cooking for 4").waitFor();
+  await page.locator(".person").first().click();
+  await page.getByText("Cooking for 3").waitFor();
+  await page.locator(".eating").getByRole("button", { name: "More" }).click();
+  await page.getByText("Cooking for 4").waitFor();
+  await page.locator(".eating").getByRole("button", { name: "More" }).click();
+  await page.getByText("Cooking for 5").waitFor();
+  await page.getByRole("button", { name: "Mild" }).click();
   await screen(page, "pick-staples-today");
   await page.getByRole("button", { name: /^Save / }).click();
   await page.waitForURL(/\/check\//);
+  {
+    const saved = (await db.query("select spice, private.people_for(household_id, date, meal) as people from public.meals where household_id = $1 and date = private.today_ist() and meal = 'dinner'", [home])).rows[0];
+    if (saved?.spice !== "mild" || saved?.people !== 5) problems.push(`pick: spice and people saved as ${JSON.stringify(saved)}, expected mild for 5`);
+    console.log("ok  who-eats-and-spice");
+  }
   await page.getByText(/about .+ needed/).first().waitFor();
   await screen(page, "check-staples-today");
   await page.waitForTimeout(300);
