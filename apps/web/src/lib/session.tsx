@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsRestoring, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureSession, supabase } from "./supabase";
 import type { Member } from "./engines";
 
@@ -23,9 +23,23 @@ interface SessionValue {
 const Ctx = createContext<SessionValue | null>(null);
 const ACTIVE_KEY = "sorted-active-home";
 
+function savedUserId(): string | null {
+  try {
+    const id = JSON.parse(localStorage.getItem("sorted-session") ?? "null")?.user?.id;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const [userId, setUserId] = useState<string | null>(null);
+  // While the phone's saved screens are being read back, nothing is known yet: don't send anyone
+  // to the front door in that moment, or a link to Week would land on the tour.
+  const restoring = useIsRestoring();
+  // Read who this phone is from the saved sign-in at once, so the saved screens show without
+  // waiting for the network. ensureSession() then confirms it (and refreshes the sign-in if needed).
+  const [userId, setUserId] = useState<string | null>(savedUserId);
   const [error, setError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(ACTIVE_KEY));
 
@@ -67,6 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     localStorage.removeItem(ACTIVE_KEY);
+    localStorage.removeItem("sorted-screens");
     qc.clear();
     setUserId(await ensureSession());
   }, [qc]);
@@ -74,7 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionValue>(
     () => ({
       userId,
-      loading: !userId || memberships.isLoading,
+      loading: !userId || restoring || memberships.isLoading,
       error: error ?? (memberships.error ? String((memberships.error as Error).message) : null),
       memberships: list,
       active,
@@ -84,7 +99,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refresh,
       signOut,
     }),
-    [userId, memberships.isLoading, memberships.error, error, list, active, chooseHome, refresh, signOut],
+    [userId, restoring, memberships.isLoading, memberships.error, error, list, active, chooseHome, refresh, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
