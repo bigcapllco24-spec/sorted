@@ -129,6 +129,40 @@ async function screen(page, name) {
   await page.getByRole("button", { name: "Sign out on this phone" }).click();
   await screen(page, "settings-sign-out-asks");
   await page.getByRole("button", { name: "Stay signed in" }).click();
+  // Feedback: holding a blank part of the screen for three seconds opens the pop-up; a short
+  // press or holding a button does not.
+  await page.goto(`${APP}/week`);
+  await page.waitForTimeout(600);
+  const hold = async (x, y, ms) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(ms);
+  };
+  const popup = page.getByRole("heading", { name: "Tell us what you think" });
+  await hold(6, 300, 1000);
+  await page.mouse.up();
+  await page.waitForTimeout(2500);
+  if (await popup.isVisible()) problems.push("feedback: a one-second press opened the pop-up");
+  const tabBar = await page.locator(".nav a").first().boundingBox();
+  await hold(tabBar.x + 20, tabBar.y + 20, 3300);
+  if (await popup.isVisible()) problems.push("feedback: holding a tab opened the pop-up");
+  await page.mouse.up();
+  await page.goto(`${APP}/week`);
+  await page.waitForTimeout(600);
+  await hold(6, 300, 1500);
+  await page.screenshot({ path: `${OUT}/feedback-1-keep-holding.png` });
+  await page.waitForTimeout(1900);
+  await page.mouse.up();
+  if (!(await popup.isVisible())) problems.push("feedback: holding a blank part for three seconds did not open the pop-up");
+  await page.screenshot({ path: `${OUT}/feedback-2-popup.png` });
+  await page.fill("#fb", "The week is easy to read");
+  await page.screenshot({ path: `${OUT}/feedback-3-written.png` });
+  await page.getByRole("button", { name: "Send feedback" }).click();
+  await page.getByText("Thanks. Your feedback was sent.").waitFor();
+  await page.screenshot({ path: `${OUT}/feedback-4-sent.png` });
+  const sent = (await db.query("select screen, message from public.app_feedback where household_id = $1", [home])).rows;
+  if (sent.length !== 1 || sent[0].screen !== "/week" || sent[0].message !== "The week is easy to read") problems.push(`feedback: saved ${JSON.stringify(sent)}`);
+  console.log("ok  feedback");
   await sizes(page, [["/", "today"], ["/week", "week"], ["/money", "money"], ["/pick", "pick"]]);
   const meal = (await db.query("select id from public.meals where household_id = $1 order by date limit 1", [home])).rows[0];
   if (meal) {

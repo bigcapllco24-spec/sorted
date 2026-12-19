@@ -6,6 +6,7 @@ import { addDays, clock, formatHouseCode, ist, shortDay, type Weekday } from "..
 import { useSession } from "../lib/session";
 import { friendlyError } from "../lib/supabase";
 import { CookForm } from "./Setup";
+import { openFeedback } from "./Feedback";
 
 const DAY_NAMES: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
@@ -130,6 +131,10 @@ export function Settings() {
         <Link className="link" to="/tour">
           Replay the tour
         </Link>
+        <button className="link" onClick={openFeedback} style={{ textAlign: "left" }}>
+          Send feedback about the app
+        </button>
+        <span className="small muted">Or hold a blank part of any screen for three seconds.</span>
         <button className="link" onClick={() => setLeaving(true)} style={{ textAlign: "left" }}>
           Sign out on this phone
         </button>

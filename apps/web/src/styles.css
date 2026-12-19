@@ -444,3 +444,11 @@ body:has(.nav) .page:has(.bottom-bar) { padding-bottom: calc(270px + env(safe-ar
 .link, .dish-link, .card-head a, .card summary { position: relative; }
 .link::after, .dish-link::after, .card-head a::after, .card summary::after { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 44px; transform: translateY(-50%); }
 .toggle2 button { min-height: 44px; }
+
+/* Hold a blank part of the screen for three seconds to give feedback. The hint fills as you hold. */
+body.holding { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold-hint { position: fixed; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top)); z-index: 40; background: var(--ink); color: #fff; border-radius: 18px; padding: 10px 16px 13px; font-size: 14px; font-weight: 700; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); overflow: hidden; white-space: nowrap; pointer-events: none; }
+.hold-hint i { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--marker); transform-origin: left; animation: hold-fill 2.3s linear forwards; }
+@keyframes hold-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .hold-hint i { animation: none; } }
+textarea.input { resize: none; line-height: 1.45; }

@@ -16,6 +16,7 @@ import { Money } from "./family/Money";
 import { Eaten } from "./family/Eaten";
 import { Dish } from "./family/Dish";
 import { Zepto } from "./family/Zepto";
+import { HoldForFeedback } from "./family/Feedback";
 import { useFacts } from "./lib/data";
 import { useSession } from "./lib/session";
 import { isConfigured } from "./lib/supabase";
@@ -98,6 +99,8 @@ function Family() {
 
   const step = facts.data.household.setup_step;
   return (
+    <>
+    {step >= 3 && <HoldForFeedback householdId={facts.data.household.id} />}
     <Routes>
       <Route path="/setup/:step" element={<Setup />} />
       <Route path="/create" element={<CreateHome />} />
@@ -127,6 +130,7 @@ function Family() {
         </>
       )}
     </Routes>
+    </>
   );
 }
 
