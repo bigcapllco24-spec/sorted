@@ -2,9 +2,11 @@ import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Chip, ErrorNote, Icon, Sheet, Top } from "../components/ui";
 import { rpc, useCatalog, useFacts, useHomeDishes, useRefreshFacts, type CatalogItem, type DishOption } from "../lib/data";
-import { addDays, checkDeadline, dayLabel, homeSummary, ist, isCookDay, isLocked, mealsOfDay, normalizeName, shortDay, whenLabel, type HomeFacts, type Meal, type NoCooking } from "../lib/engines";
+import { addDays, checkDeadline, dayLabel, homeSummary, ist, isCookDay, isLocked, mealsOfDay, normalizeName, peopleFor, shortDay, whenLabel, type HomeFacts, type Meal, type NoCooking } from "../lib/engines";
 import { useSession } from "../lib/session";
 import { isNotAgain } from "./common";
+import { Plate } from "../components/Plate";
+import { plateFor, rupees, useFood } from "../lib/food";
 import { friendlyError } from "../lib/supabase";
 
 /** Everyday sides a family adds to most meals, so nobody has to search for "steamed rice". */
@@ -38,6 +40,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
   const refresh = useRefreshFacts();
   const catalog = useCatalog();
   const own = useHomeDishes(f.household.id);
+  const food = useFood(f.household.id).data;
   const now = new Date();
   const today = ist(now).date;
   const row = mealsOfDay(f, date).find((m) => m.meal === meal);
@@ -58,6 +61,21 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
     return list.slice(0, q ? 60 : 200);
   }, [all, search, meal]);
 
+  const people = row ? peopleFor(f, row) : f.household.eaters;
+  /** "For 4 · about ₹180 · 480 kcal a plate", only when Sorted has the numbers for this dish. */
+  const facts = (d: DishOption) => {
+    if (!food) return null;
+    const p = plateFor(food, { dish_id: d.dish_id, ingredients: d.ingredients }, people);
+    if (!p.kcal) return null;
+    return `For ${people}${p.cost != null ? ` · about ${rupees(p.cost * people)}` : ""} · ${p.kcal} kcal a plate`;
+  };
+  const total = (() => {
+    if (!food || !chosen.length) return null;
+    const plates = chosen.map((k) => byKey.get(k)).filter((d): d is DishOption => Boolean(d)).map((d) => plateFor(food, { dish_id: d.dish_id, ingredients: d.ingredients }, people));
+    const kcal = plates.reduce((n, p) => n + p.kcal, 0);
+    const cost = plates.every((p) => p.cost != null) ? plates.reduce((n, p) => n + (p.cost ?? 0), 0) * people : null;
+    return `${chosen.length} ${chosen.length === 1 ? "dish" : "dishes"} for ${people}${cost != null ? ` · about ${rupees(cost)}` : ""}${kcal ? ` · ${kcal} kcal a plate` : ""}`;
+  })();
   const toggle = (k: string) => setChosen((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   const staples = useMemo(() => STAPLES.map((id) => byKey.get(`d:${id}`)).filter((d): d is DishOption => Boolean(d && d.meals.includes(meal))), [byKey, meal]);
 
@@ -176,11 +194,13 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
           <div className="stack">
             {catalog.isLoading && <p className="muted">Loading dishes…</p>}
             {shown.map((d) => (
-              <DishRow key={d.key} d={d} notAgain={isNotAgain(f, d)} on={chosen.includes(d.key)} onClick={() => toggle(d.key)} />
+              <DishRow key={d.key} d={d} facts={facts(d)} notAgain={isNotAgain(f, d)} on={chosen.includes(d.key)} onClick={() => toggle(d.key)} />
             ))}
           </div>
           <ErrorNote error={error} />
+          {total && <div className="bar-space" />}
           <div className="bottom-bar">
+            {total && <div className="bar-sum">{total}</div>}
             <button className="btn" disabled={busy || (!chosen.length && !startKeys.length)} onClick={() => save()}>
               {busy ? "Saving…" : chosen.length ? `Save ${dayLabel(date, today)} ${meal}` : startKeys.length ? "Clear this meal" : "Pick a dish to save"}
             </button>
@@ -204,18 +224,18 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
   );
 }
 
-function DishRow({ d, on, notAgain, onClick }: { d: DishOption; on: boolean; notAgain?: boolean; onClick: () => void }) {
+function DishRow({ d, on, notAgain, facts, onClick }: { d: DishOption; on: boolean; notAgain?: boolean; facts: string | null; onClick: () => void }) {
   return (
-    <button className={`dish${on ? " on" : ""}`} onClick={onClick}>
-      <span className="tick">{on && <Icon name="check" />}</span>
+    <button className={`dish card-dish${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>
+      <Plate name={d.name} size={48} />
       <span className="grow stack tight">
-        <span className="name">
-          {d.name}
-          {d.own && <span className="small muted"> · yours</span>}
-          {notAgain && <span className="small muted"> · someone said “not again”</span>}
-        </span>
+        <span className="name">{d.name}</span>
+        {d.own && <span className="why">Your own dish</span>}
+        {notAgain && <span className="why warn">Someone said “not again”</span>}
+        {facts && <span className="facts">{facts}</span>}
         <span className="ings">{d.ingredients.length ? d.ingredients.map((i) => i.name.replace(/ \(.*\)$/, "")).join(", ") : "No ingredient list"}</span>
       </span>
+      <span className="tick round">{on && <Icon name="check" />}</span>
     </button>
   );
 }

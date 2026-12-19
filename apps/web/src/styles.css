@@ -462,3 +462,16 @@ textarea.input { resize: none; line-height: 1.45; }
 .meal .what-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .meal .change { position: relative; font-size: 13px; font-weight: 750; color: var(--teal); text-decoration: none; }
 .meal .change::after { content: ""; position: absolute; left: -12px; right: -12px; top: 50%; height: 44px; transform: translateY(-50%); }
+
+/* ---------- Pick food: dish cards, as in the mockup ---------- */
+.card-dish { align-items: center; gap: 14px; padding: 14px; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
+.card-dish.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--ink), var(--shadow); }
+.card-dish .name { font-size: 17px; line-height: 1.25; }
+.card-dish .why { font-size: 13.5px; font-weight: 700; color: var(--teal); }
+.card-dish .why.warn { color: #7a5600; }
+.card-dish .facts { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.card-dish .ings { font-size: 13px; }
+.tick.round { width: 30px; height: 30px; border-radius: 50%; }
+.bar-sum { text-align: center; font-size: 13px; font-weight: 700; color: var(--ink); padding: 0 4px; }
+.bottom-bar:has(.bar-sum) { background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+.bar-space { height: 30px; }
