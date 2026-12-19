@@ -452,3 +452,13 @@ body.holding { user-select: none; -webkit-user-select: none; -webkit-touch-callo
 @keyframes hold-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .hold-hint i { animation: none; } }
 textarea.input { resize: none; line-height: 1.45; }
+
+/* The little steel plate beside every dish, as in the mockups. Two or three overlap. */
+.plate { flex: none; display: block; filter: drop-shadow(0 2px 3px rgba(28, 26, 22, 0.18)); }
+.plates { display: flex; flex: none; align-items: center; }
+.plates .plate + .plate { margin-left: -16px; }
+.plate-empty { flex: none; border-radius: 50%; border: 1.5px dashed var(--dash); box-sizing: border-box; }
+.meal { align-items: center; }
+.meal .what-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.meal .change { position: relative; font-size: 13px; font-weight: 750; color: var(--teal); text-decoration: none; }
+.meal .change::after { content: ""; position: absolute; left: -12px; right: -12px; top: 50%; height: 44px; transform: translateY(-50%); }
