@@ -45,6 +45,8 @@ export interface CookInput {
   reading: Reading; // the rule reader's understanding of the text
   ai_reading: Reading | null; // filled on a second pass when the rules found nothing
   ai_available: boolean;
+  /** The text came from a voice note, for what the family is told when her words are passed on. */
+  voice?: boolean;
 }
 
 export interface Out {
@@ -89,6 +91,7 @@ export type CookIntent =
   | { kind: "menu" }
   | { kind: "login" }
   | { kind: "number"; n: number }
+  | { kind: "thanks" }
   | { kind: "free" };
 
 const clean = (s: string) =>
@@ -108,6 +111,9 @@ const COOKED = new Set(["ho gaya", "ho gya", "hogaya", "ban gaya", "khana ban ga
 const RAN_OUT = new Set(["kuch khatam", "kuch khatam hai", "kuch khatam ho gaya", "कुछ ख़त्म", "कुछ खत्म"]);
 const MENU = new Set(["menu", "aaj ka menu", "aaj kya banana hai", "kya banana hai", "hi", "hello", "hii", "hey", "namaste", "namaskar", "help", "madad", "मेनू", "नमस्ते", "?"]);
 
+// A thank-you or an "okay" that answers nothing: she gets a short thanks back, never the menu again.
+const THANKS = new Set(["thank you", "thank you ji", "thanks", "thanks ji", "thank u", "thanku", "thnx", "thx", "ty", "shukriya", "shukriya ji", "dhanyavaad", "dhanyawad", "dhanyavad", "dhanyavaad ji", "ok ji", "okay ji", "theek hai ji", "thik hai ji", "ji theek hai", "acha", "accha", "achha", "acha ji", "accha ji", "achha ji", "hmm", "hm", "🙏", "👍🏻", "👍🏽", "🙂", "😊", "शुक्रिया", "धन्यवाद", "अच्छा", "ठीक है जी"]);
+
 const LOGIN = new Set(["login", "log in", "app login", "sorted login", "login karo", "login link", "app", "app kholo", "app link", "app ka link", "link", "link bhejo", "लॉगिन", "लॉग इन", "ऐप"]);
 
 export function parseCook(text: string): CookIntent {
@@ -124,6 +130,7 @@ export function parseCook(text: string): CookIntent {
   }
   if (YES.has(t)) return { kind: "yes" };
   if (NO.has(t)) return { kind: "no" };
+  if (THANKS.has(t)) return { kind: "thanks" };
   if (MENU.has(t)) return { kind: "menu" };
   return { kind: "free" };
 }
@@ -344,9 +351,6 @@ function questionHome(q: OpenQuestion | null): string | null {
   return "household_id" in q ? q.household_id : null;
 }
 
-const NOT_UNDERSTOOD = (f: HomeFacts | null) =>
-  `Maaf kijiye, samajh nahi aaya. Ghar pahunch kar bas *${f ? shortName(f) : "ghar ka naam"}* likh dijiye, menu mil jayega. Kuch kam ho to aise likh dijiye: *paneer nahi hai, tamatar kam hai*.`;
-
 export function decideCook(input: CookInput): CookDecision {
   const { cook, homes } = input;
   if (!cook || !homes.length) {
@@ -394,14 +398,14 @@ function consentStep(input: CookInput, agreed: HomeFacts[], pending: HomeFacts[]
     }
     const v = home ? visitReply(home, now) : askWhichHome(nowAgreed, expiry);
     return out(
-      [{ household_id: null, body: "Bahut dhanyavaad ji! Ab se ghar pahunch kar bas ghar ka naam likh dijiye." }, ...v.replies],
+      [{ household_id: null, body: `Bahut dhanyavaad ji! Ab se ghar pahunch kar bas ${listHindi(nowAgreed.map((h) => `*${shortName(h)}*`), "ya")} likh dijiye.` }, ...v.replies],
       [{ type: "consent", household_ids: ids(asked) }, ...v.actions],
       v.question,
       home?.household.id ?? null,
     );
   }
   if (asked.length && intent.kind === "no") {
-    if (!agreed.length) return out([{ household_id: null, body: "Koi baat nahi ji. Jab chahein, *Haan* likh dijiye." }], [], open);
+    if (!agreed.length) return out([{ household_id: null, body: `${listHindi(asked.map(homeTag))}: koi baat nahi ji. Jab chahein, *Haan* likh dijiye.` }], [], open);
     return out([{ household_id: null, body: `Theek hai ji. ${listHindi(asked.map((h) => h.household.name))} ko kuch nahi bataya jayega.` }], [], null);
   }
 
@@ -513,7 +517,10 @@ function decideForHomes(input: CookInput): CookDecision {
           const p = takeLeave(fs, open.date, now);
           return out(p.replies, p.actions, null);
         }
-        if (intent.kind === "no") return out([{ household_id: null, body: "Theek hai ji." }], [], null);
+        if (intent.kind === "no") {
+          const names = open.household_ids.map((id) => byId.get(id)?.household.name).filter(Boolean) as string[];
+          return out([{ household_id: null, body: `Theek hai ji, ${listHindi(names)} ko kuch nahi bataya.` }], [], null);
+        }
         break;
       }
       case "check":
@@ -536,6 +543,8 @@ function decideForHomes(input: CookInput): CookDecision {
           if (missing === "ask_ai") return { ...out([], [], "keep", f.household.id), needs_ai: true };
           if (missing.length) return readBack(f, open.date, open.meal_ids, missing, now, expiry);
           if (open.type === "what_missing") {
+            // A sentence goes to the family as she wrote it, so nothing she says is lost. A single word is asked again.
+            if (worthPassingOn(input)) return { ...passOn(input, f, null, now, `${cookName(f)} says something is missing${open.date ? ` for ${dayName(open.date)}` : ""}`), question: null };
             return out([{ household_id: f.household.id, body: `${homeTag(f)}: maaf kijiye, samajh nahi aaya. Aise likh dijiye: *paneer nahi hai, tamatar kam hai*.` }], [], { ...open, tries: open.tries + 1 }, f.household.id);
           }
         }
@@ -551,15 +560,90 @@ function decideForHomes(input: CookInput): CookDecision {
     if (missing.length) return readBack(home, null, [], missing, now, expiry);
   }
 
-  // Otherwise she is starting her visit.
-  if (intent.kind === "menu" || intent.kind === "yes" || intent.kind === "free" || intent.kind === "all_there") {
+  // A question still waiting for her answer, other than her Haan.
+  const asking = open && open.type !== "consent" ? open : null;
+
+  // "Thank you", "ok", 👍: while a question waits, it is asked again (an okay never answers a question
+  // she hasn't just seen); otherwise a short thanks back, never the whole menu again.
+  if (intent.kind === "thanks" || intent.kind === "yes" || intent.kind === "no") {
+    const again = asking ? askAgain(asking, byId, now) : null;
+    if (again) return out([{ household_id: again.home?.household.id ?? null, body: tagged(again.home, again.line), ...(again.buttons ? { buttons: again.buttons } : {}) }], [], "keep", again.home?.household.id ?? null);
+    if (intent.kind !== "no") return out([{ household_id: home?.household.id ?? null, body: tagged(home, "shukriya ji 🙏") }], [], "keep", home?.household.id ?? null);
+  }
+
+  // Hello, or the home's name: the visit for her home.
+  if (intent.kind === "menu" || intent.kind === "all_there" || intent.kind === "free") {
     if (which.kind === "ask") return askOrNone(which, homes, expiry);
     if (home && intent.kind !== "free") {
       const v = visitReply(home, now);
       return out(v.replies, v.actions, v.question ?? null, home.household.id);
     }
   }
-  return out([{ household_id: home?.household.id ?? null, body: NOT_UNDERSTOOD(home ?? homes[0] ?? null) }], [], "keep", home?.household.id ?? null);
+
+  // Words Sorted can't read go to the family as she wrote them, and a question still waiting is asked again.
+  if (home && intent.kind === "free" && worthPassingOn(input)) return passOn(input, home, asking, now);
+  const again = asking ? askAgain(asking, byId, now) : null;
+  const body = again
+    ? `${tagged(home, "maaf kijiye, samajh nahi aaya.")}\n\n${again.line}`
+    : tagged(home, `maaf kijiye, samajh nahi aaya. Ghar pahunch kar bas *${home ? shortName(home) : homes[0] ? shortName(homes[0]) : "ghar ka naam"}* likh dijiye, menu mil jayega. Kuch kam ho to aise likh dijiye: *paneer nahi hai, tamatar kam hai*.`);
+  return out([{ household_id: home?.household.id ?? null, body, ...(again?.buttons ? { buttons: again.buttons } : {}) }], [], "keep", home?.household.id ?? null);
+}
+
+/** "*Sharma ghar*: shukriya ji", or "Shukriya ji" when no home is known. */
+function tagged(f: HomeFacts | null | undefined, words: string): string {
+  if (!f) return capital(words);
+  // "Kal ke liye: paneer nahi" already has its colon: "*Sharma ghar*, kal ke liye: paneer nahi".
+  const lower = words.charAt(0).toLowerCase() + words.slice(1);
+  return /^[^:]{1,20}: /.test(words) ? `${homeTag(f)}, ${lower}` : `${homeTag(f)}: ${lower}`;
+}
+
+/** A sentence or a voice note is passed on; a single word Sorted doesn't know is not. */
+function worthPassingOn(input: CookInput): boolean {
+  return Boolean(input.voice) || clean(input.text).split(" ").filter((w) => /\p{L}/u.test(w)).length >= 2;
+}
+
+/** Her words, as she wrote or said them, go to the family; she is told, and any open question is asked again. */
+function passOn(input: CookInput, f: HomeFacts, asking: OpenQuestion | null, now: Date, title?: string): CookDecision {
+  const again = asking ? askAgain(asking, new Map([[f.household.id, f]]), now) : null;
+  const sameHome = again && (!again.home || again.home.household.id === f.household.id);
+  const words = input.text.trim().replace(/\s+/g, " ").slice(0, 500);
+  return {
+    replies: [{ household_id: f.household.id, body: `${homeTag(f)}: ghar walon ko bata diya hai.${sameHome ? `\n\n${again.line}` : ""}`, ...(sameHome && again.buttons ? { buttons: again.buttons } : {}) }],
+    actions: [
+      { type: "event", household_id: f.household.id, kind: "cook_note", title: title ?? `${cookName(f)} ${input.voice ? "sent a voice note" : "wrote on WhatsApp"}`, body: `“${words}”`, dedupe: null },
+      { type: "last_home", household_id: f.household.id },
+    ],
+    question: "keep",
+    household_id: f.household.id,
+    needs_ai: false,
+  };
+}
+
+/** The open question again, in the same words and with the same buttons, without the home's name in front. */
+function askAgain(q: OpenQuestion, byId: Map<string, HomeFacts>, now: Date): { home: HomeFacts | null; line: string; buttons?: string[] } | null {
+  const today = ist(now).date;
+  switch (q.type) {
+    case "consent":
+      return null;
+    case "which_home":
+      return { home: null, line: `Aaj kaun sa ghar? Number bhej dijiye:\n${q.options.map((o) => `${o.number}. ${o.name}`).join("\n")}` };
+    case "confirm_leave": {
+      const names = q.household_ids.map((id) => byId.get(id)?.household.name).filter(Boolean) as string[];
+      return { home: null, line: `${capital(hindiDay(q.date, today))} chhutti? ${listHindi(names)} ko bata dein?`, buttons: ["Haan ji", "Nahi"] };
+    }
+    case "check": {
+      const f = byId.get(q.household_id);
+      return f ? { home: f, line: `${capital(hindiDay(q.date, today))} ke liye kya sab saamaan ghar mein hai?`, buttons: CHECK_BUTTONS } : null;
+    }
+    case "what_missing": {
+      const f = byId.get(q.household_id);
+      return f ? { home: f, line: "Kya kam hai? Likh kar ya bol kar bata dijiye." } : null;
+    }
+    case "confirm_missing": {
+      const f = byId.get(q.household_id);
+      return f ? { home: f, line: readBackLine(f, q.date, q.missing, now), buttons: ["Haan ji", "Nahi"] } : null;
+    }
+  }
 }
 
 // ---------- Her steps, the same on WhatsApp and in the app ----------
@@ -673,12 +757,16 @@ function missingFrom(input: CookInput, f: HomeFacts, listing: boolean): Missing[
   return found;
 }
 
-function readBack(f: HomeFacts, date: IsoDate | null, mealIds: string[], missing: Missing[], now: Date, expiry: string): CookDecision {
-  const today = ist(now).date;
+/** "Kal ke liye: paneer nahi, tamatar kam. Sahi hai ji?" */
+function readBackLine(f: HomeFacts, date: IsoDate | null, missing: Missing[], now: Date): string {
   const spoken = missing.map((m) => `${spokenOf(f, m)} ${m.status === "low" ? "kam" : "nahi"}`).join(", ");
-  const lead = date ? `${hindiDay(date, today)} ke liye` : "aaj";
+  const lead = date ? `${capital(hindiDay(date, ist(now).date))} ke liye` : "Aaj";
+  return `${lead}: ${spoken}. Sahi hai ji?`;
+}
+
+function readBack(f: HomeFacts, date: IsoDate | null, mealIds: string[], missing: Missing[], now: Date, expiry: string): CookDecision {
   return {
-    replies: [{ household_id: f.household.id, body: `${homeTag(f)}, ${lead}: ${spoken}. Sahi hai ji?`, buttons: ["Haan ji", "Nahi"] }],
+    replies: [{ household_id: f.household.id, body: tagged(f, readBackLine(f, date, missing, now)), buttons: ["Haan ji", "Nahi"] }],
     actions: [],
     question: { type: "confirm_missing", household_id: f.household.id, date, meal_ids: mealIds, missing, expires_at: expiry },
     household_id: f.household.id,
@@ -761,7 +849,7 @@ function capital(s: string): string {
   return s ? s[0]!.toUpperCase() + s.slice(1) : s;
 }
 
-export function listHindi(names: string[]): string {
+export function listHindi(names: string[], and = "aur"): string {
   if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} aur ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
 }

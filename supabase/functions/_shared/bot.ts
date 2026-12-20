@@ -97,7 +97,8 @@ export async function processQueue(deps: BotDeps): Promise<number> {
         deps.log?.("message failed", m.id, e);
         await deps.rpc("bot_finish_incoming", { p_message: m.id, p_status: "failed", p_error: String((e as Error)?.message ?? e).slice(0, 500) });
         if (m.attempts === 1 && m.type === "voice") {
-          await deps.rpc("bot_queue_out", { p_phone: m.phone, p_body: "Aapka voice note mil gaya. Thodi der mein samajh kar batate hain." });
+          const home = await homeNameFor(deps, m.phone);
+          await deps.rpc("bot_queue_out", { p_phone: m.phone, p_body: `${home ? `*${home}*: aapka` : "Aapka"} voice note mil gaya. Thodi der mein samajh kar batate hain.` });
         }
       }
     }
@@ -106,6 +107,19 @@ export async function processQueue(deps: BotDeps): Promise<number> {
     await flushOutgoing(deps);
   }
   return total;
+}
+
+/** The home she last wrote about, or her only home, for a message that has to go out before her note is read. */
+async function homeNameFor(deps: BotDeps, phone: string): Promise<string | null> {
+  try {
+    const who = await deps.rpc<CookRow>("bot_cook", { p_phone: phone });
+    const id = who.last_home?.household_id ?? (who.household_ids.length === 1 ? who.household_ids[0] : null);
+    if (!id) return null;
+    const [f] = await loadHomes(deps, [id]);
+    return f?.household.name ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
@@ -135,6 +149,7 @@ async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
     reading,
     ai_reading: null as Reading | null,
     ai_available: Boolean(deps.readWithAi),
+    voice: isVoice,
   };
   let d: CookDecision = decideCook(input);
   let readBy: "rules" | "ai" = "rules";

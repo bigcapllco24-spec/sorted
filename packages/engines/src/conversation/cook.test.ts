@@ -288,3 +288,63 @@ describe("between her messages", () => {
     expect(sweepHome(f, null, at(16, "10:42")).replies[0]!.body).toBe("*Sharma ghar*: maaf kijiye, aaj ka menu badla hai.\n\n*Aaj lunch* (4 log):\nRajma: 1 cup rajma");
   });
 });
+
+describe("small replies, and words Sorted can't read", () => {
+  const visit = () => say("Sharma", sharma(week()), at(16, "10:32"));
+
+  it("'thank you', 'ok' or 👍 with nothing waiting gets a short thanks, not the menu again", () => {
+    const f = sharma(week());
+    for (const t of ["thank you", "ok", "👍", "haan", "shukriya"]) {
+      const d = say(t, f, at(16, "14:00"));
+      expect(d.replies.map((r) => r.body)).toEqual(["*Sharma ghar*: shukriya ji 🙏"]);
+      expect(d.actions).toEqual([]);
+    }
+  });
+
+  it("a thank-you while the check waits asks the check again; it never answers it", () => {
+    const q = visit().question as OpenQuestion;
+    const d = say("thank you", sharma(week()), at(16, "10:33"), q);
+    expect(d.replies[0]).toEqual({ household_id: "H1", body: "*Sharma ghar*: kal ke liye kya sab saamaan ghar mein hai?", buttons: ["Haan ji", "Kuch kam hai"] });
+    expect(d.actions).toEqual([]);
+    expect(d.question).toBe("keep");
+  });
+
+  it("a sentence Sorted can't read goes to the family as she wrote it, and the check is asked again", () => {
+    const q = visit().question as OpenQuestion;
+    const d = say("didi aaj thoda late aaungi", sharma(week()), at(16, "10:33"), q);
+    expect(d.replies[0]).toEqual({ household_id: "H1", body: "*Sharma ghar*: ghar walon ko bata diya hai.\n\nKal ke liye kya sab saamaan ghar mein hai?", buttons: ["Haan ji", "Kuch kam hai"] });
+    expect(d.actions).toContainEqual({ type: "event", household_id: "H1", kind: "cook_note", title: "Rekha wrote on WhatsApp", body: "“didi aaj thoda late aaungi”", dedupe: null });
+    expect(d.question).toBe("keep");
+  });
+
+  it("a voice note Sorted can't read is passed on as a voice note", () => {
+    const d = say("kal main do baje aaungi", sharma(week()), at(16, "12:00"), null, { voice: true, last_home: { household_id: "H1", at: at(16, "10:32").toISOString() } });
+    expect(d.replies[0]!.body).toBe("*Sharma ghar*: ghar walon ko bata diya hai.");
+    expect(d.actions[0]).toMatchObject({ kind: "cook_note", title: "Rekha sent a voice note", body: "“kal main do baje aaungi”" });
+  });
+
+  it("asked what's missing, a sentence Sorted can't read reaches the family as her words", () => {
+    const q: OpenQuestion = { type: "what_missing", household_id: "H1", date: D(17), meal_ids: [], tries: 0, expires_at: at(16, "13:00").toISOString() };
+    const d = say("woh laal wala masala", sharma(week()), at(16, "10:34"), q);
+    expect(d.replies[0]!.body).toBe("*Sharma ghar*: ghar walon ko bata diya hai.");
+    expect(d.actions[0]).toMatchObject({ kind: "cook_note", title: "Rekha says something is missing for Thursday", body: "“woh laal wala masala”" });
+    expect(d.question).toBeNull();
+  });
+
+  it("one word Sorted doesn't know is not passed on, and the reply names the home", () => {
+    const d = say("xyz", sharma(week()), at(16, "12:00"));
+    expect(d.replies[0]!.body).toBe("*Sharma ghar*: maaf kijiye, samajh nahi aaya. Ghar pahunch kar bas *Sharma* likh dijiye, menu mil jayega. Kuch kam ho to aise likh dijiye: *paneer nahi hai, tamatar kam hai*.");
+    expect(d.actions).toEqual([]);
+  });
+
+  it("the home's name in Hindi letters starts the visit", () => {
+    const d = say("शर्मा", sharma(week()), at(16, "10:32"));
+    expect(d.replies[0]!.body.startsWith("Namaste ji! *Sharma ghar*")).toBe(true);
+  });
+
+  it("'Nahi' to a day off names the homes that were not told", () => {
+    const ask = say("kal chhutti", sharma(week()), at(16, "12:00"));
+    const no = say("Nahi", sharma(week()), at(16, "12:01"), ask.question as OpenQuestion);
+    expect(no.replies[0]!.body).toBe("Theek hai ji, Sharma ghar ko kuch nahi bataya.");
+  });
+});
