@@ -131,6 +131,7 @@ export interface ListRow {
   created_at: IsoDateTime;
   bought_at: IsoDateTime | null;
   bought_by: string | null;
+  waiting?: boolean; // the cook asked for it and the family hasn't said yes yet; not ordered until they do
 }
 
 export interface HomeEvent {

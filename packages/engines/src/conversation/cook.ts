@@ -933,7 +933,7 @@ function applyMissing(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[
       household_id: f.household.id,
       kind: q.missing.length ? "check_missing" : "check_ok",
       title: `${cook} checked ${dayName(q.date)}'s food`,
-      body: q.missing.length ? `Needed: ${names}.${by ? ` Buy by ${whenLabel(by)}.` : ""} It's on your list.` : "Everything is at home.",
+      body: q.missing.length ? `Needed: ${names}.${by ? ` Buy by ${whenLabel(by)}.` : ""} Approve it on Home and it goes into the Zepto cart.` : "Everything is at home.",
       dedupe: null,
     });
   } else {
@@ -947,14 +947,14 @@ function applyMissing(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[
     if (nowList.length) actions.push({ type: "report_missing", household_id: f.household.id, date: today, missing: missingForDay(dayMeals.length ? dayMeals : mealsOfDay(f, today), nowList) });
     if (next && later.length) actions.push({ type: "report_missing", household_id: f.household.id, date: next, missing: missingForDay(nextMeals, later) });
     const words = (xs: Missing[]) => listWords(xs.map((m) => `${m.name}${m.status === "low" ? " (running low)" : ""}`));
-    const body = later.length && next ? [nowList.length ? `Needed today: ${words(nowList)}.` : "", `Needed for ${dayName(next)}: ${words(later)}.`, "Open Groceries to buy it."].filter(Boolean).join(" ") : `${names}. Open Groceries to buy it.`;
+    const body = later.length && next ? [nowList.length ? `Needed today: ${words(nowList)}.` : "", `Needed for ${dayName(next)}: ${words(later)}.`, "Approve it on Home and it goes into the Zepto cart."].filter(Boolean).join(" ") : `${names}. Approve it on Home and it goes into the Zepto cart.`;
     actions.push({ type: "event", household_id: f.household.id, kind: "ran_out", title: `${cook} added to your shopping list`, body, dedupe: null });
   }
   const body = q.missing.length ? addedLine(f, q.missing) : `${homeTag(f)}: ${W(f).allGood}`;
   return { replies: [{ household_id: f.household.id, body }], actions, question: null, household_id: f.household.id, needs_ai: false };
 }
 
-/** "*Sharma ghar*: paneer aur tamatar (kam) list mein daal diya hai. Ghar walon ko bata diya, shukriya ji!" */
+/** "*Sharma ghar*: paneer aur tamatar (kam) ghar walon ko bhej diya. Woh dekh kar mangwa lenge, shukriya ji!" */
 function addedLine(f: HomeFacts, missing: Missing[]): string {
   const w = W(f);
   const things = listHindi([...new Set(missing.map((m) => `${spokenOf(f, m)}${m.status === "low" ? w.lowTag : ""}`))], w.and);
@@ -992,7 +992,7 @@ function applyCheck(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[];
     : [
         forToday.length ? `Needed today: ${names(forToday)}.` : "",
         forNext.length && q.date ? `Needed for ${dayName(q.date)}: ${names(forNext)}.${by ? ` Buy by ${whenLabel(by)}.` : ""}` : "",
-        "It's on your list.",
+        "Approve it on Home and it goes into the Zepto cart.",
       ].filter(Boolean).join(" ");
   actions.push({ type: "event", household_id: f.household.id, kind: found.length ? "check_missing" : "check_ok", title: title ?? `${cook} checked ${listWords([q.today ? "today's" : "", q.date ? `${dayName(q.date)}'s` : ""].filter(Boolean))} food`, body, dedupe: null });
   const reply = found.length ? addedLine(f, found) : `${homeTag(f)}: ${W(f).allGood}`;

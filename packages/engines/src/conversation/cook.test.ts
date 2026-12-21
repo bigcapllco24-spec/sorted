@@ -122,12 +122,12 @@ describe("a visit", () => {
     const q = say("Sharma", f, at(16, "10:32")).question as OpenQuestion;
     // Paneer is for Thursday's lunch; rajma is in today's dinner and Thursday's.
     const done = say("Paneer nahi hai, rajma thoda hai", f, at(16, "10:35"), q);
-    expect(done.replies[0]!.body).toBe("*Sharma ghar*: paneer aur rajma (kam) list mein daal diya hai. Ghar walon ko bata diya, shukriya ji!");
+    expect(done.replies[0]!.body).toBe("*Sharma ghar*: paneer aur rajma (kam) ghar walon ko bhej diya. Woh dekh kar mangwa lenge, shukriya ji!");
     expect(done.replies[0]!.buttons).toBeUndefined();
     expect(done.question).toBeNull();
     expect(done.actions[0]).toEqual({ type: "report_missing", household_id: "H1", date: D(16), missing: [{ item_id: "rajma", name: "Rajma", status: "low", for_meals: ["dinner"] }] });
     expect(done.actions[1]).toMatchObject({ type: "check_answer", date: D(17), needed_by: at(17, "10:30").toISOString(), missing: [{ item_id: "paneer", name: "Paneer", status: "out", for_meals: ["lunch"] }] });
-    expect(done.actions[2]).toMatchObject({ title: "Rekha checked today's and Thursday's food", body: "Needed today: Rajma (running low). Needed for Thursday: Paneer. Buy by Thu 10:30 AM. It's on your list." });
+    expect(done.actions[2]).toMatchObject({ title: "Rekha checked today's and Thursday's food", body: "Needed today: Rajma (running low). Needed for Thursday: Paneer. Buy by Thu 10:30 AM. Approve it on Home and it goes into the Zepto cart." });
   });
 
   it("'Kuch kam hai' asks what, and a bare list means those are missing", () => {
@@ -136,7 +136,7 @@ describe("a visit", () => {
     const ask = say("Kuch kam hai", f, at(16, "10:33"), q);
     expect(ask.replies[0]!.body).toBe("*Sharma ghar*: koi baat nahi. Kya kam hai? *Saamaan chuniye* dabakar chun lijiye, ya likh kar / bol kar bata dijiye.");
     const done = say("paneer aur matar", f, at(16, "10:34"), ask.question as OpenQuestion);
-    expect(done.replies[0]!.body).toBe("*Sharma ghar*: paneer aur matar list mein daal diya hai. Ghar walon ko bata diya, shukriya ji!");
+    expect(done.replies[0]!.body).toBe("*Sharma ghar*: paneer aur matar ghar walon ko bhej diya. Woh dekh kar mangwa lenge, shukriya ji!");
     expect(done.actions[0]).toMatchObject({ type: "check_answer", date: D(17) });
   });
 
@@ -202,14 +202,14 @@ describe("cooking", () => {
     const f = sharma(week());
     const ask = say("Kuch khatam", f, at(16, "11:00"));
     const done = say("tamatar khatam", f, at(16, "11:01"), ask.question as OpenQuestion);
-    expect(done.replies[0]!.body).toBe("*Sharma ghar*: tamatar list mein daal diya hai. Ghar walon ko bata diya, shukriya ji!");
+    expect(done.replies[0]!.body).toBe("*Sharma ghar*: tamatar ghar walon ko bhej diya. Woh dekh kar mangwa lenge, shukriya ji!");
     expect(done.actions[0]).toMatchObject({ type: "report_missing", date: D(16) });
   });
 
   it("something only the next day needs goes on the list for that day", () => {
     const done = say("atta khatam ho gaya", sharma(week()), at(16, "11:01"), null, { last_home: { household_id: "H1", at: at(16, "10:32").toISOString() } });
     expect(done.actions[0]).toMatchObject({ type: "report_missing", date: D(17), missing: [{ item_id: "atta", for_meals: ["lunch"] }] });
-    expect(done.actions[1]).toMatchObject({ body: "Needed for Thursday: Wheat flour (atta). Open Groceries to buy it." });
+    expect(done.actions[1]).toMatchObject({ body: "Needed for Thursday: Wheat flour (atta). Approve it on Home and it goes into the Zepto cart." });
   });
 });
 
@@ -384,7 +384,7 @@ describe("picking what's missing from a list", () => {
       "Kal: Jeera rice: Chawal",
     ]);
     const one = say("sorted:miss:paneer", f, at(16, "10:34"), ask.question as OpenQuestion);
-    expect(one.replies[0]!.body).toBe("*Sharma ghar*: paneer list mein daal diya hai. Aur kuch kam hai?");
+    expect(one.replies[0]!.body).toBe("*Sharma ghar*: paneer ghar walon ko bhej diya. Aur kuch kam hai?");
     expect(one.actions.find((a) => a.type === "check_answer")).toMatchObject({ date: D(17), missing: [{ item_id: "paneer", for_meals: ["lunch"] }] });
     const again = one.replies[0]!.list!;
     expect(again.sections.flatMap((x) => x.rows.map((r) => r.title))).not.toContain("Paneer");
@@ -448,7 +448,7 @@ describe("English on WhatsApp", () => {
     const f = english();
     const v = say("Sharma", f, at(16, "10:32"));
     const d = say("no paneer, tomatoes low", f, at(16, "10:34"), v.question as OpenQuestion);
-    expect(d.replies[0]!.body).toBe("*Sharma ghar*: paneer and tomato (low) added to the list. I've told the family, thank you!");
+    expect(d.replies[0]!.body).toBe("*Sharma ghar*: I've sent paneer and tomato (low) to the family. They'll check and order it, thank you!");
   });
 
   it("\"English\" or \"Hinglish\" changes her language, answers in the new one and asks the waiting question again", () => {
