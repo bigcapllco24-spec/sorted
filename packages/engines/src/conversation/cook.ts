@@ -33,7 +33,8 @@ export type OpenQuestion =
   | { type: "which_home"; options: { number: number; household_id: string; name: string }[]; expires_at: string }
   // date: the next cooking day being checked (null: only today's); today: this visit's meals, checked too.
   | { type: "check"; household_id: string; date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null; expires_at: string }
-  | { type: "what_missing"; household_id: string; date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null; tries: number; expires_at: string }
+  // picked: what she has already tapped in the list, so it isn't offered again.
+  | { type: "what_missing"; household_id: string; date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null; tries: number; picked?: string[]; expires_at: string }
   // No longer asked (what she says is missing is saved at once); still answered for questions sent before.
   | { type: "confirm_missing"; household_id: string; date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null; missing: Missing[]; expires_at: string }
   | { type: "confirm_leave"; date: IsoDate; household_ids: string[]; expires_at: string };
@@ -62,7 +63,18 @@ export interface Out {
   household_id: string | null;
   body: string;
   buttons?: string[]; // up to 3 reply buttons, 20 characters each
+  list?: PickList; // a button that opens a list she taps one row of (WhatsApp allows 10 rows in all)
 }
+
+/** A WhatsApp list: "Saamaan chuniye" opens each dish's ingredients. */
+export interface PickList {
+  button: string;
+  sections: { title: string; rows: { id: string; title: string }[] }[];
+}
+
+/** The id a tapped row comes back with: "sorted:miss:paneer", or "sorted:done" for "Bas, itna hi". */
+export const PICK_PREFIX = "sorted:miss:";
+export const PICK_DONE = "sorted:done";
 
 export type CookAction =
   | { type: "consent"; household_ids: string[] }
@@ -101,6 +113,8 @@ export type CookIntent =
   | { kind: "login" }
   | { kind: "number"; n: number }
   | { kind: "thanks" }
+  | { kind: "pick"; key: string } // a row she tapped in the list
+  | { kind: "pick_done" }
   | { kind: "free" };
 
 const clean = (s: string) =>
@@ -126,6 +140,9 @@ const THANKS = new Set(["thank you", "thank you ji", "thanks", "thanks ji", "tha
 const LOGIN = new Set(["login", "log in", "app login", "sorted login", "login karo", "login link", "app", "app kholo", "app link", "app ka link", "link", "link bhejo", "लॉगिन", "लॉग इन", "ऐप"]);
 
 export function parseCook(text: string): CookIntent {
+  const raw = text.trim();
+  if (raw === PICK_DONE) return { kind: "pick_done" };
+  if (raw.startsWith(PICK_PREFIX)) return { kind: "pick", key: raw.slice(PICK_PREFIX.length) };
   const t = clean(text);
   if (/^[1-9]$/.test(t)) return { kind: "number", n: Number(t) };
   if (LOGIN.has(t)) return { kind: "login" };
@@ -551,7 +568,14 @@ function decideForHomes(input: CookInput): CookDecision {
           return applyCheck(f, checked, [], now);
         }
         if (open.type === "check" && (intent.kind === "something_missing" || intent.kind === "no")) {
-          return out([{ household_id: f.household.id, body: `${homeTag(f)}: koi baat nahi. Kya kam hai? Likh kar ya bol kar bata dijiye.` }], [], { type: "what_missing", household_id: f.household.id, date: open.date, meal_ids: open.meal_ids, today: open.today ?? null, tries: 0, expires_at: expiry }, f.household.id);
+          const ask: OpenQuestion = { type: "what_missing", household_id: f.household.id, date: open.date, meal_ids: open.meal_ids, today: open.today ?? null, tries: 0, picked: [], expires_at: expiry };
+          const list = pickList(f, ask, now);
+          return out([{ household_id: f.household.id, body: `${homeTag(f)}: koi baat nahi. Kya kam hai? ${list ? "*Saamaan chuniye* dabakar chun lijiye, ya likh kar / bol kar bata dijiye." : "Likh kar ya bol kar bata dijiye."}`, ...(list ? { list } : {}) }], [], ask, f.household.id);
+        }
+        // A row tapped in the list: that one thing goes on the list now, and the list comes back for the next.
+        if (intent.kind === "pick" && open.type === "what_missing") return pickOne(f, open, intent.key, now, expiry);
+        if (intent.kind === "pick_done" && open.type === "what_missing") {
+          return out([{ household_id: f.household.id, body: `${homeTag(f)}: theek hai ji, ghar walon ko bata diya. Shukriya ji!` }], [], null, f.household.id);
         }
         if (intent.kind === "free" || intent.kind === "something_missing") {
           const missing = missingFrom(input, f, open.type === "what_missing" || open.type === "check");
@@ -579,11 +603,18 @@ function decideForHomes(input: CookInput): CookDecision {
   // A question still waiting for her answer, other than her Haan.
   const asking = open && open.type !== "consent" ? open : null;
 
+  // A row tapped in a list sent earlier, after its question closed: still put on the list.
+  if (intent.kind === "pick" && home) {
+    const i = home.meals.flatMap((m) => m.dishes.flatMap((d) => d.ingredients)).find((x) => (x.item_id ?? x.name.toLowerCase()) === intent.key);
+    if (i) return applyMissing(home, { date: null, meal_ids: [], missing: [{ item_id: i.item_id, name: i.name, status: "out" }] }, now);
+  }
+  if (intent.kind === "pick_done") return out([{ household_id: home?.household.id ?? null, body: tagged(home, "shukriya ji 🙏") }], [], null, home?.household.id ?? null);
+
   // "Thank you", "ok", 👍: while a question waits, it is asked again (an okay never answers a question
   // she hasn't just seen); otherwise a short thanks back, never the whole menu again.
   if (intent.kind === "thanks" || intent.kind === "yes" || intent.kind === "no") {
     const again = asking ? askAgain(asking, byId, now) : null;
-    if (again) return out([{ household_id: again.home?.household.id ?? null, body: tagged(again.home, again.line), ...(again.buttons ? { buttons: again.buttons } : {}) }], [], "keep", again.home?.household.id ?? null);
+    if (again) return out([{ household_id: again.home?.household.id ?? null, body: tagged(again.home, again.line), ...(again.buttons ? { buttons: again.buttons } : {}), ...(again.list ? { list: again.list } : {}) }], [], "keep", again.home?.household.id ?? null);
     if (intent.kind !== "no") return out([{ household_id: home?.household.id ?? null, body: tagged(home, "shukriya ji 🙏") }], [], "keep", home?.household.id ?? null);
   }
 
@@ -602,7 +633,7 @@ function decideForHomes(input: CookInput): CookDecision {
   const body = again
     ? `${tagged(home, "maaf kijiye, samajh nahi aaya.")}\n\n${again.line}`
     : tagged(home, `maaf kijiye, samajh nahi aaya. Ghar pahunch kar bas *${home ? shortName(home) : homes[0] ? shortName(homes[0]) : "ghar ka naam"}* likh dijiye, menu mil jayega. Kuch kam ho to aise likh dijiye: *paneer nahi hai, tamatar kam hai*.`);
-  return out([{ household_id: home?.household.id ?? null, body, ...(again?.buttons ? { buttons: again.buttons } : {}) }], [], "keep", home?.household.id ?? null);
+  return out([{ household_id: home?.household.id ?? null, body, ...(again?.buttons ? { buttons: again.buttons } : {}), ...(again?.list ? { list: again.list } : {}) }], [], "keep", home?.household.id ?? null);
 }
 
 /** "*Sharma ghar*: shukriya ji", or "Shukriya ji" when no home is known. */
@@ -624,7 +655,7 @@ function passOn(input: CookInput, f: HomeFacts, asking: OpenQuestion | null, now
   const sameHome = again && (!again.home || again.home.household.id === f.household.id);
   const words = input.text.trim().replace(/\s+/g, " ").slice(0, 500);
   return {
-    replies: [{ household_id: f.household.id, body: `${homeTag(f)}: ghar walon ko bata diya hai.${sameHome ? `\n\n${again.line}` : ""}`, ...(sameHome && again.buttons ? { buttons: again.buttons } : {}) }],
+    replies: [{ household_id: f.household.id, body: `${homeTag(f)}: ghar walon ko bata diya hai.${sameHome ? `\n\n${again.line}` : ""}`, ...(sameHome && again.buttons ? { buttons: again.buttons } : {}), ...(sameHome && again.list ? { list: again.list } : {}) }],
     actions: [
       { type: "event", household_id: f.household.id, kind: "cook_note", title: title ?? `${cookName(f)} ${input.voice ? "sent a voice note" : "wrote on WhatsApp"}`, body: `“${words}”`, dedupe: null },
       { type: "last_home", household_id: f.household.id },
@@ -635,8 +666,63 @@ function passOn(input: CookInput, f: HomeFacts, asking: OpenQuestion | null, now
   };
 }
 
+/** Each dish's ingredients for the check's days, today's first, each thing once, with the cook's word. */
+function pickables(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null }, now: Date): { section: string; key: string; ingredient: Ingredient }[] {
+  const out: { section: string; key: string; ingredient: Ingredient }[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, meals: MealRow[]) => {
+    for (const m of meals)
+      for (const d of m.dishes)
+        for (const i of d.ingredients) {
+          const key = i.item_id ?? i.name.toLowerCase();
+          if (seen.has(key) || (d.left_out ?? []).some((x) => (x.item_id ?? x.name.toLowerCase()) === key)) continue;
+          seen.add(key);
+          out.push({ section: `${label}: ${d.name}`, key, ingredient: i });
+        }
+  };
+  if (q.today) add("Aaj", mealsOfDay(f, q.today.date).filter((m) => q.today!.meal_ids.includes(m.id)));
+  if (q.date) add(capital(hindiDay(q.date, ist(now).date)), f.meals.filter((m) => q.meal_ids.includes(m.id)));
+  return out;
+}
+
+/** The list "Saamaan chuniye" opens: a section a dish, a row a thing, and "Bas, itna hi" once she has picked one. */
+function pickList(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null; picked?: string[] }, now: Date): PickList | null {
+  const picked = new Set(q.picked ?? []);
+  const done = picked.size ? 1 : 0;
+  const left = pickables(f, q, now).filter((p) => !picked.has(p.key)).slice(0, 10 - done);
+  if (!left.length) return null;
+  const sections: PickList["sections"] = [];
+  for (const p of left) {
+    const row = { id: `${PICK_PREFIX}${p.key}`, title: capital(spokenName(p.ingredient)) };
+    const sec = sections.find((x) => x.title === p.section);
+    if (sec) sec.rows.push(row);
+    else sections.push({ title: p.section, rows: [row] });
+  }
+  if (done) sections.push({ title: "Ho gaya", rows: [{ id: PICK_DONE, title: "Bas, itna hi" }] });
+  return { button: "Saamaan chuniye", sections };
+}
+
+/** One row tapped: that thing goes on the list for the day that needs it first, and the list comes back. */
+function pickOne(f: HomeFacts, q: Extract<OpenQuestion, { type: "what_missing" }>, key: string, now: Date, expiry: string): CookDecision {
+  const found = pickables(f, q, now).find((p) => p.key === key);
+  const i = found?.ingredient ?? f.meals.flatMap((m) => m.dishes.flatMap((d) => d.ingredients)).find((x) => (x.item_id ?? x.name.toLowerCase()) === key);
+  if (!i) return { replies: [{ household_id: f.household.id, body: `${homeTag(f)}: maaf kijiye, yeh nahi mila. Likh kar bata dijiye kya kam hai.` }], actions: [], question: "keep", household_id: f.household.id, needs_ai: false };
+  const missing: Missing = { item_id: i.item_id, name: i.name, status: "out" };
+  const saved = applyCheck(f, q, [missing], now, `${cookName(f)} says ${i.name} is missing`);
+  const next: OpenQuestion = { ...q, picked: [...new Set([...(q.picked ?? []), key])], expires_at: expiry };
+  const list = pickList(f, next, now);
+  const said = `${homeTag(f)}: ${spokenName(i)} list mein daal diya hai.`;
+  return {
+    replies: [{ household_id: f.household.id, body: list ? `${said} Aur kuch kam hai?` : `${said} Ghar walon ko bata diya, shukriya ji!`, ...(list ? { list } : {}) }],
+    actions: saved.actions,
+    question: list ? next : null,
+    household_id: f.household.id,
+    needs_ai: false,
+  };
+}
+
 /** The open question again, in the same words and with the same buttons, without the home's name in front. */
-function askAgain(q: OpenQuestion, byId: Map<string, HomeFacts>, now: Date): { home: HomeFacts | null; line: string; buttons?: string[] } | null {
+function askAgain(q: OpenQuestion, byId: Map<string, HomeFacts>, now: Date): { home: HomeFacts | null; line: string; buttons?: string[]; list?: PickList } | null {
   const today = ist(now).date;
   switch (q.type) {
     case "consent":
@@ -655,7 +741,9 @@ function askAgain(q: OpenQuestion, byId: Map<string, HomeFacts>, now: Date): { h
     }
     case "what_missing": {
       const f = byId.get(q.household_id);
-      return f ? { home: f, line: "Kya kam hai? Likh kar ya bol kar bata dijiye." } : null;
+      if (!f) return null;
+      const list = pickList(f, q, now);
+      return { home: f, line: list ? "Kya kam hai? *Saamaan chuniye* dabakar chun lijiye, ya likh kar / bol kar bata dijiye." : "Kya kam hai? Likh kar ya bol kar bata dijiye.", ...(list ? { list } : {}) };
     }
     case "confirm_missing": {
       const f = byId.get(q.household_id);
@@ -841,7 +929,7 @@ function checkedDays(q: { date: IsoDate | null; today?: TodayCheck | null }, now
  * first: today's (for the meals she is about to cook) or the next cooking day's. An empty list
  * means everything for both days is at home.
  */
-function applyCheck(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null }, found: Missing[], now: Date): CookDecision {
+function applyCheck(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null }, found: Missing[], now: Date, title?: string): CookDecision {
   const cook = cookName(f);
   const keyOf = (x: { item_id: string | null; name: string }) => x.item_id ?? x.name.toLowerCase();
   const todayMeals = q.today ? mealsOfDay(f, q.today.date).filter((m) => q.today!.meal_ids.includes(m.id)) : [];
@@ -863,7 +951,7 @@ function applyCheck(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[];
         forNext.length && q.date ? `Needed for ${dayName(q.date)}: ${names(forNext)}.${by ? ` Buy by ${whenLabel(by)}.` : ""}` : "",
         "It's on your list.",
       ].filter(Boolean).join(" ");
-  actions.push({ type: "event", household_id: f.household.id, kind: found.length ? "check_missing" : "check_ok", title: `${cook} checked ${listWords([q.today ? "today's" : "", q.date ? `${dayName(q.date)}'s` : ""].filter(Boolean))} food`, body, dedupe: null });
+  actions.push({ type: "event", household_id: f.household.id, kind: found.length ? "check_missing" : "check_ok", title: title ?? `${cook} checked ${listWords([q.today ? "today's" : "", q.date ? `${dayName(q.date)}'s` : ""].filter(Boolean))} food`, body, dedupe: null });
   const reply = found.length ? addedLine(f, found) : `${homeTag(f)}: bahut accha, shukriya ji!`;
   return { replies: [{ household_id: f.household.id, body: reply }], actions, question: null, household_id: f.household.id, needs_ai: false };
 }

@@ -18,7 +18,7 @@ let other: string;
 const today = ist(new Date()).date;
 const tomorrow = addDays(today, 1);
 
-const outbox: { phone: string; body: string; buttons: string[] | null }[] = [];
+const outbox: { phone: string; body: string; buttons: string[] | null; list?: unknown }[] = [];
 let failNextSend = false;
 let deps: BotDeps;
 let n = 0;
@@ -43,12 +43,12 @@ beforeAll(async () => {
   deps = {
     rpc: rpcAdapter(db),
     items: async () => items,
-    send: async (phone, body, buttons) => {
+    send: async (phone, body, buttons, list) => {
       if (failNextSend) {
         failNextSend = false;
         return { ok: false, error: "Service unavailable" };
       }
-      outbox.push({ phone, body, buttons });
+      outbox.push({ phone, body, buttons, list });
       return { ok: true, wa_id: `wamid.out.${++n}` };
     },
   };
@@ -167,6 +167,16 @@ describe("the cook's visit on WhatsApp", () => {
     const again = outbox.length;
     await sweep(deps);
     expect(outbox.length).toBe(again);
+  });
+
+  it("a list Sorted sends ('Saamaan chuniye') is saved with the message and goes out with it", async () => {
+    const list = { button: "Saamaan chuniye", sections: [{ title: "Kal: Rajma", rows: [{ id: "sorted:miss:rajma", title: "Rajma" }] }] };
+    await as(db, service, "select public.bot_queue_out($1, $2, $3, null, $4)", [COOK, "*Sharma ghar*: kya kam hai?", home, JSON.stringify(list)]);
+    const before = outbox.length;
+    await flushOutgoing(deps);
+    expect(outbox.slice(before)).toMatchObject([{ body: "*Sharma ghar*: kya kam hai?", list }]);
+    // and her tap comes back as the row's id
+    expect(await cookSays("sorted:miss:rajma")).toEqual(["*Sharma ghar*: rajma list mein daal diya hai. Ghar walon ko bata diya, shukriya ji!"]);
   });
 
   it("Shuru locks today's food for the family", async () => {

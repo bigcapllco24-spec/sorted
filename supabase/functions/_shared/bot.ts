@@ -4,7 +4,7 @@
 
 import { CONSENT_VERSION, LOGIN_LINK_SLOT, decideCook, spokenName, sweepHome, type CookAction, type CookDecision, type OpenQuestion, type Out } from "../../../packages/engines/src/conversation/index.ts";
 import { readNote, type ReadChange, type Reading } from "../../../packages/engines/src/voice/index.ts";
-import { parseWebhook } from "../../../packages/connectors/src/whatsapp/cloudApi.ts";
+import { parseWebhook, type WhatsAppList } from "../../../packages/connectors/src/whatsapp/cloudApi.ts";
 import type { HomeFacts } from "../../../packages/shared/src/index.ts";
 
 export interface CatalogItem {
@@ -16,7 +16,7 @@ export interface CatalogItem {
 export interface BotDeps {
   rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T>;
   items(): Promise<CatalogItem[]>;
-  send(phone: string, body: string, buttons: string[] | null): Promise<{ ok: boolean; wa_id?: string; error?: string }>;
+  send(phone: string, body: string, buttons: string[] | null, list?: WhatsAppList | null): Promise<{ ok: boolean; wa_id?: string; error?: string }>;
   downloadAudio?(mediaId: string): Promise<{ bytes: Uint8Array; mime: string }>;
   transcribe?(audio: Uint8Array, mime: string, hints: string[]): Promise<string>;
   readWithAi?(note: string, items: { id: string; names: string[] }[]): Promise<ReadChange[]>;
@@ -182,7 +182,7 @@ async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
 
 async function queueReplies(deps: BotDeps, phone: string, replies: Out[]) {
   for (const r of replies) {
-    await deps.rpc("bot_queue_out", { p_phone: phone, p_body: r.body, p_household: r.household_id, p_buttons: r.buttons ?? null });
+    await deps.rpc("bot_queue_out", { p_phone: phone, p_body: r.body, p_household: r.household_id, p_buttons: r.buttons ?? null, p_list: r.list ?? null });
   }
 }
 
@@ -270,13 +270,13 @@ export async function flushOutgoing(deps: BotDeps): Promise<number> {
 }
 
 async function flushRound(deps: BotDeps): Promise<number> {
-  const rows = await deps.rpc<{ id: string; phone: string; body: string; buttons: string[] | null }[]>("bot_take_outgoing", { p_limit: 30 });
+  const rows = await deps.rpc<{ id: string; phone: string; body: string; buttons: string[] | null; list: WhatsAppList | null }[]>("bot_take_outgoing", { p_limit: 30 });
   for (const r of rows) {
     let ok = false;
     let wa: string | undefined;
     let error: string | undefined;
     try {
-      const res = await deps.send(r.phone, r.body, r.buttons);
+      const res = await deps.send(r.phone, r.body, r.buttons, r.list);
       ok = res.ok;
       wa = res.wa_id;
       error = res.error;

@@ -124,7 +124,7 @@ describe("a visit", () => {
     const f = sharma(week());
     const q = say("Sharma", f, at(16, "10:32")).question as OpenQuestion;
     const ask = say("Kuch kam hai", f, at(16, "10:33"), q);
-    expect(ask.replies[0]!.body).toBe("*Sharma ghar*: koi baat nahi. Kya kam hai? Likh kar ya bol kar bata dijiye.");
+    expect(ask.replies[0]!.body).toBe("*Sharma ghar*: koi baat nahi. Kya kam hai? *Saamaan chuniye* dabakar chun lijiye, ya likh kar / bol kar bata dijiye.");
     const done = say("paneer aur matar", f, at(16, "10:34"), ask.question as OpenQuestion);
     expect(done.replies[0]!.body).toBe("*Sharma ghar*: paneer aur matar list mein daal diya hai. Ghar walon ko bata diya, shukriya ji!");
     expect(done.actions[0]).toMatchObject({ type: "check_answer", date: D(17) });
@@ -356,5 +356,45 @@ describe("small replies, and words Sorted can't read", () => {
     const ask = say("kal chhutti", sharma(week()), at(16, "12:00"));
     const no = say("Nahi", sharma(week()), at(16, "12:01"), ask.question as OpenQuestion);
     expect(no.replies[0]!.body).toBe("Theek hai ji, Sharma ghar ko kuch nahi bataya.");
+  });
+});
+
+describe("picking what's missing from a list", () => {
+  it("'Kuch kam hai' sends each dish's ingredients as a list; each tap puts one on the list, and the list comes back", () => {
+    const f = sharma(week());
+    const q = say("Sharma", f, at(16, "10:32")).question as OpenQuestion;
+    const ask = say("Kuch kam hai", f, at(16, "10:33"), q);
+    const list = ask.replies[0]!.list!;
+    expect(list.button).toBe("Saamaan chuniye");
+    expect(list.sections.map((x) => `${x.title}: ${x.rows.map((r) => r.title).join(", ")}`)).toEqual([
+      "Aaj: Aloo gobi: Aloo, Gobi",
+      "Aaj: Rajma: Rajma, Pyaz, Tamatar",
+      "Kal: Matar paneer: Paneer, Matar",
+      "Kal: Roti: Atta",
+      "Kal: Jeera rice: Chawal",
+    ]);
+    const one = say("sorted:miss:paneer", f, at(16, "10:34"), ask.question as OpenQuestion);
+    expect(one.replies[0]!.body).toBe("*Sharma ghar*: paneer list mein daal diya hai. Aur kuch kam hai?");
+    expect(one.actions.find((a) => a.type === "check_answer")).toMatchObject({ date: D(17), missing: [{ item_id: "paneer", for_meals: ["lunch"] }] });
+    const again = one.replies[0]!.list!;
+    expect(again.sections.flatMap((x) => x.rows.map((r) => r.title))).not.toContain("Paneer");
+    expect(again.sections.at(-1)).toEqual({ title: "Ho gaya", rows: [{ id: "sorted:done", title: "Bas, itna hi" }] });
+    const two = say("sorted:miss:tomato", f, at(16, "10:35"), one.question as OpenQuestion);
+    expect(two.actions[0]).toMatchObject({ type: "report_missing", date: D(16) });
+    const done = say("sorted:done", f, at(16, "10:36"), two.question as OpenQuestion);
+    expect(done.replies[0]!.body).toBe("*Sharma ghar*: theek hai ji, ghar walon ko bata diya. Shukriya ji!");
+    expect(done.question).toBeNull();
+  });
+
+  it("typing or a voice note still works after 'Kuch kam hai'", () => {
+    const f = sharma(week());
+    const q = say("Sharma", f, at(16, "10:32")).question as OpenQuestion;
+    const ask = say("Kuch kam hai", f, at(16, "10:33"), q);
+    expect(say("paneer nahi hai", f, at(16, "10:34"), ask.question as OpenQuestion).actions[0]).toMatchObject({ type: "check_answer" });
+  });
+
+  it("a row tapped in an old list still goes on the list", () => {
+    const d = say("sorted:miss:paneer", sharma(week()), at(16, "15:00"), null, { last_home: { household_id: "H1", at: at(16, "10:32").toISOString() } });
+    expect(d.actions[0]).toMatchObject({ type: "report_missing", date: D(17) });
   });
 });
