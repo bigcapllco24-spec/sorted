@@ -100,7 +100,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const waText = (s) => esc(s).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
 
 const browser = await chromium.launch();
-ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: "en-IN", timezoneId: "Asia/Kolkata", recordVideo: { dir: join(OUT, "raw"), size: { width: 1280, height: 720 } } });
+ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(process.env.JOURNEY_SCALE ?? 1), locale: "en-IN", timezoneId: "Asia/Kolkata", recordVideo: { dir: join(OUT, "raw"), size: { width: 1280, height: 720 } } });
 const started = Date.now();
 const cuts = []; // [from, to] seconds of the recording to leave out (waiting for the 7 PM worker)
 await setClock(IST(21, "18:30"));
@@ -121,7 +121,15 @@ await ctx.route("https://cdn.example/**", (r) => {
 const app = page.frameLocator("#app");
 const frame = () => page.frames().find((fr) => fr !== page.mainFrame());
 let shots = 0;
-const still = async (name) => page.screenshot({ path: join(OUT, `${String(++shots).padStart(2, "0")}-${name}.png` ) });
+// JOURNEY_SCALE=2.6 also saves each phone on its own, sharp enough for a phone-sized reel.
+const still = async (name) => {
+  const id = String(++shots).padStart(2, "0");
+  await page.screenshot({ path: join(OUT, `${id}-${name}.png`) });
+  if (Number(process.env.JOURNEY_SCALE ?? 1) > 1) {
+    await page.locator("#fam .screen").screenshot({ path: join(OUT, `phone-app-${id}-${name}.png`) });
+    await page.locator("#wa .screen").screenshot({ path: join(OUT, `phone-wa-${id}-${name}.png`) });
+  }
+};
 const wait = (ms) => page.waitForTimeout(ms);
 
 async function caption(when, title, lines, rule) {
