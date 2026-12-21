@@ -74,9 +74,7 @@ interface Incoming {
 }
 
 export async function loadHomes(deps: Pick<BotDeps, "rpc">, ids: string[]): Promise<HomeFacts[]> {
-  const homes: HomeFacts[] = [];
-  for (const id of ids) homes.push(await deps.rpc<HomeFacts>("home_facts", { p_household: id }));
-  return homes;
+  return Promise.all(ids.map((id) => deps.rpc<HomeFacts>("home_facts", { p_household: id })));
 }
 
 // Each round takes at most one message per cook (the oldest), so her messages are
