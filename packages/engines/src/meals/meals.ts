@@ -318,8 +318,11 @@ export function homeSummary(f: HomeFacts, now: Date): HomeSummary {
   const yours = [...soon.flatMap((s) => s.cards), ...next.cards].filter((c) => c.state === "check_yourself" || (soonUnpicked.includes(c) && !cookCanCheck(f, c.meal.date, now)));
   const early = soonUnpicked.find((c) => cookCanCheck(f, c.meal.date, now));
   const unpicked = next.cards.filter((c) => c.state === "not_picked");
+  // Sorted's suggestion waits for someone in the home to approve it (if nobody does, the cook still gets it).
+  const suggested = [...soon.flatMap((s) => s.cards), ...next.cards].find((c) => c.meal.suggested && !c.locked);
   let headline: string;
   if (toBuy.length) headline = `Buy ${listWords([...new Set(toBuy.flatMap((c) => c.missing.map((r) => r.name)))])}`;
+  else if (suggested) headline = `Approve ${dayLabel(suggested.meal.date, today)}'s food`;
   else if (yours.length) headline = yours[0]!.state === "not_picked" ? `Pick ${dayLabel(yours[0]!.meal.date, today)}'s food and check it yourself` : `Check ${dayLabel(yours[0]!.meal.date, today)}'s ingredients yourself`;
   else if (early) headline = `Pick ${dayLabel(early.meal.date, today)}'s food by ${whenLabel(checkDeadline(early.meal.date, f.schedule!)!)}`;
   else if (unpicked.length && next.deadline && now < next.deadline) headline = `Pick ${next.label}'s food by ${whenLabel(next.deadline)}`;

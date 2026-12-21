@@ -13,7 +13,7 @@ import { capital, useRun } from "./common";
 const say = (i: Ingredient) => i.name.toLowerCase();
 
 /** "Rajma: 1 cup rajma" becomes the amount part only: "1 cup rajma". */
-function amountOf(m: MealRow, d: MealRow["dishes"][number], people: number): string | null {
+export function amountOf(m: MealRow, d: MealRow["dishes"][number], people: number): string | null {
   const line = dishWithAmounts(d, people, say);
   const i = line.indexOf(": ");
   return i > 0 ? line.slice(i + 2) : null;

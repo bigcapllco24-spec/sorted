@@ -4,7 +4,7 @@ import { Chip, ErrorNote, Icon, Sheet, Stepper, Top } from "../components/ui";
 import { rpc, useCatalog, useFacts, useHomeDishes, useRefreshFacts, type CatalogItem, type DishOption } from "../lib/data";
 import { addDays, checkDeadline, dayLabel, homeSummary, ist, isCookDay, isLocked, mealsOfDay, normalizeName, notesFor, pronouns, shortDay, whenLabel, type HomeFacts, type Meal, type NoCooking } from "../lib/engines";
 import { useSession } from "../lib/session";
-import { isNotAgain, useRun } from "./common";
+import { capital, isNotAgain, useRun } from "./common";
 import { Plate } from "../components/Plate";
 import { plateFor, rupees, useFood } from "../lib/food";
 import { friendlyError } from "../lib/supabase";
@@ -51,6 +51,8 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
   const now = new Date();
   const today = ist(now).date;
   const row = mealsOfDay(f, date).find((m) => m.meal === meal);
+  // Approved by someone else: a change goes to them to OK (the database checks this too).
+  const approver = row && !row.suggested && row.picked_by_id && row.picked_by_id !== f.me?.id && (f.members ?? []).some((x) => x.id === row.picked_by_id) ? capital(row.picked_by ?? "them") : null;
   const startKeys = (row?.dishes ?? []).map((d) => (d.home_dish_id ? `h:${d.home_dish_id}` : `d:${d.dish_id}`));
   const [chosen, setChosen] = useState<string[]>(startKeys);
   const [spice, setSpice] = useState<Spice | null>(row?.spice ?? null);
@@ -109,6 +111,14 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
     setBusy(true);
     setError(null);
     try {
+      if (approver) {
+        const dishes = chosen.map((k) => byKey.get(k)).filter(Boolean).map((d) => (d!.home_dish_id ? { home_dish_id: d!.home_dish_id } : { dish_id: d!.dish_id }));
+        if (noCooking === null) return;
+        await rpc("ask_meal_change", { p_household: f.household.id, p_date: date, p_meal: meal, p_dishes: noCooking ? [] : dishes, p_no_cooking: noCooking ?? null });
+        await refresh();
+        nav("/", { replace: true });
+        return;
+      }
       if (noCooking !== undefined) await rpc("set_no_cooking", { p_household: f.household.id, p_date: date, p_meal: meal, p_reason: noCooking });
       else {
         const dishes = chosen.map((k) => byKey.get(k)).filter(Boolean).map((d) => (d!.home_dish_id ? { home_dish_id: d!.home_dish_id } : { dish_id: d!.dish_id }));
@@ -152,6 +162,11 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
         ))}
       </div>
       <div className={late && cookComes && date !== today ? "note" : "small muted"}>{when}</div>
+      {approver && !locked && (
+        <div className="note">
+          {approver} approved this meal. Pick the change you want, and it goes to {approver} to OK.
+        </div>
+      )}
 
       {locked ? (
         <div className="card">
@@ -219,7 +234,7 @@ function PickInner({ f, date, meal }: { f: HomeFacts; date: string; meal: Meal }
           <div className="bottom-bar">
             {total && <div className="bar-sum">{total}</div>}
             <button className="btn" disabled={busy || (!chosen.length && !startKeys.length)} onClick={() => save()}>
-              {busy ? "Saving…" : chosen.length ? `Save ${dayLabel(date, today)} ${meal}` : startKeys.length ? "Clear this meal" : "Pick a dish to save"}
+              {busy ? "Saving…" : approver && chosen.length ? `Ask ${approver}` : chosen.length ? `Save ${dayLabel(date, today)} ${meal}` : startKeys.length ? "Clear this meal" : "Pick a dish to save"}
             </button>
           </div>
         </>
