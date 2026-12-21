@@ -290,12 +290,22 @@ export function menuChanged(f: HomeFacts, now: Date): Out | null {
 }
 
 /** Meals of the next cooking day that she has not checked since they were last picked. */
-export function mealsToCheck(f: HomeFacts, now: Date, only: Meal[] | null = visitMeals(f, now)): { date: IsoDate; meals: MealRow[]; unpicked: MealRow[] } {
+export function mealsToCheck(f: HomeFacts, now: Date, only: Meal[] | null = visitMeals(f, now)): { date: IsoDate; meals: MealRow[]; unpicked: MealRow[]; checked: MealRow[] } {
   const date = nextDay(f, now);
   const all = forVisit(mealsOfDay(f, date), only).filter((m) => !m.no_cooking);
   const picked = all.filter((m) => m.dishes.length);
-  const toCheck = picked.filter((m) => !(m.checked_at && Date.parse(m.checked_at) >= Date.parse(m.picked_at ?? "")) && !(m.check_sent_at && Date.parse(m.check_sent_at) >= Date.parse(m.picked_at ?? "")));
-  return { date, meals: toCheck, unpicked: all.filter((m) => !m.dishes.length) };
+  const isChecked = (m: MealRow) => !!m.checked_at && Date.parse(m.checked_at) >= Date.parse(m.picked_at ?? "");
+  const toCheck = picked.filter((m) => !isChecked(m) && !(m.check_sent_at && Date.parse(m.check_sent_at) >= Date.parse(m.picked_at ?? "")));
+  return { date, meals: toCheck, unpicked: all.filter((m) => !m.dishes.length), checked: picked.filter(isChecked) };
+}
+
+/** "*Kal dinner* (Mangalvaar): Chicken biryani. Saamaan pehle hi dekh liya gaya hai." The next day's food she needn't check, so she still knows it. */
+function checkedLines(date: IsoDate, today: IsoDate, meals: MealRow[]): string[] {
+  return meals.map((m) => {
+    const t = nextTitle(date, today, m.meal);
+    const by = m.checked_by === "family" ? "Ghar walon ne saamaan dekh liya hai." : "Saamaan pehle hi dekh liya gaya hai.";
+    return `*${t.title.replace(/ ke liye$/, "")}*${t.day ? ` (${t.day})` : ""}: ${listHindi(m.dishes.map((d) => d.name))}. ${by}`;
+  });
 }
 
 /** "Kal lunch ke liye (Guruvaar" or "Somvaar lunch ke liye (" */
@@ -312,7 +322,9 @@ function nextTitle(date: IsoDate, today: IsoDate, meal: Meal): { title: string; 
 export function checkMessage(f: HomeFacts, now: Date, opts: { onlyIfPicked?: boolean; only?: Meal[] | null; today?: MealRow[] } = {}): Piece & { question: OpenQuestion | null; lines: string[] } {
   const today = ist(now).date;
   const only = opts.only === undefined ? visitMeals(f, now) : opts.only;
-  const { date, meals, unpicked } = mealsToCheck(f, now, only);
+  const { date, meals, unpicked, checked } = mealsToCheck(f, now, only);
+  // The visit always says what the next day's food is, even when nobody needs to check it.
+  const known = opts.onlyIfPicked ? [] : checkedLines(date, today, checked);
   const todayIds = (opts.today ?? []).filter((m) => !m.started_at && !m.cooked_at && m.id).map((m) => m.id);
   const todayCheck: TodayCheck | null = todayIds.length ? { date: today, meal_ids: todayIds } : null;
   const expires_at = new Date(now.getTime() + QUESTION_LIFETIME_MS).toISOString();
@@ -325,8 +337,8 @@ export function checkMessage(f: HomeFacts, now: Date, opts: { onlyIfPicked?: boo
     dedupe: `cook_here_unpicked:${today}`,
   };
   if (!meals.length) {
-    if (opts.onlyIfPicked || (!unpicked.length && !todayCheck)) return { replies: [], actions: [], question: null, lines: [] };
-    const lines = unpicked.map((m) => `*${nextTitle(date, today, m.meal).title.replace(/ ke liye$/, "")}* abhi tay nahi hua. Ghar wale tay karenge to yahin bata denge.`);
+    if (opts.onlyIfPicked || (!unpicked.length && !todayCheck && !known.length)) return { replies: [], actions: [], question: null, lines: [] };
+    const lines = [...known, ...unpicked.map((m) => `*${nextTitle(date, today, m.meal).title.replace(/ ke liye$/, "")}* abhi tay nahi hua. Ghar wale tay karenge to yahin bata denge.`)];
     const actions = unpicked.length ? [unpickedEvent] : [];
     if (!todayCheck) return { replies: [], lines, actions, question: null };
     // Nothing to check for the next day yet: today's things are still checked.
@@ -341,6 +353,7 @@ export function checkMessage(f: HomeFacts, now: Date, opts: { onlyIfPicked?: boo
     lines.push(`*${t.title}* (${t.day ? `${t.day}, ` : ""}${people} log):`);
     for (const d of m.dishes) lines.push(dishWithIngredients(d, people, spokenName));
   }
+  for (const l of known) lines.push(l);
   for (const m of unpicked) lines.push(`*${nextTitle(date, today, m.meal).title.replace(/ ke liye$/, "")}* abhi tay nahi hua.`);
   lines.push("", todayCheck ? `Aaj aur ${hindiDay(date, today)} ka sab saamaan ghar mein hai?` : "Kya sab saamaan ghar mein hai?");
   const question: OpenQuestion = { type: "check", household_id: f.household.id, date, meal_ids: meals.map((m) => m.id), today: todayCheck, expires_at };

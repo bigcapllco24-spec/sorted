@@ -76,6 +76,16 @@ describe("a visit", () => {
     expect(d.question).toMatchObject({ type: "check", date: D(17), today: { date: D(16) } });
   });
 
+  it("tomorrow's food the family already checked is still named, without asking her to check it", () => {
+    const kal = { ...meal(D(17), "dinner", ["rajma"]), picked_at: "2026-12-16T04:00:00Z", checked_at: "2026-12-16T05:00:00Z", checked_by: "family" as const };
+    const f = sharma([kal], [], { schedule: { arrives_at: "10:30", days_off: ["sun"], leave_dates: [], meals: ["dinner"] } } as Partial<HomeFacts>);
+    const d = say("Sharma", f, at(16, "11:25"));
+    expect(d.replies[0]!.body).toContain("*Aaj dinner* abhi tay nahi hua");
+    expect(d.replies[0]!.body).toContain("*Kal dinner* (Guruvaar): Rajma. Ghar walon ne saamaan dekh liya hai.");
+    expect(d.replies[0]!.buttons).toBeUndefined();
+    expect(d.question).toBeNull();
+  });
+
   it("amounts follow the people eating, guests included", () => {
     const f = sharma([meal(D(16), "lunch", ["rajma", "roti"], { people: 6 })]);
     expect(say("Sharma", f, at(16, "10:32")).replies[0]!.body).toContain("*Aaj lunch* (6 log):\nRajma: 1½ cup rajma, 3 pyaz, 3 tamatar\nRoti: 18");
