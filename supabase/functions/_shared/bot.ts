@@ -167,7 +167,9 @@ async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
     .map((r) => (done.login_url ? { ...r, body: r.body.replace(LOGIN_LINK_SLOT, done.login_url) } : r));
   await queueReplies(deps, m.phone, replies);
 
-  const understood = d.question !== "keep" && d.question?.type === "confirm_missing" ? d.question.missing : null;
+  // What was read as missing, saved on the message for checking how well her notes are understood.
+  const found = d.actions.flatMap((a) => (a.type === "check_answer" || a.type === "report_missing" ? a.missing.map(({ item_id, name, status }) => ({ item_id, name, status })) : []));
+  const understood = found.length ? found : null;
   await deps.rpc("bot_finish_incoming", {
     p_message: m.id,
     p_status: "done",
