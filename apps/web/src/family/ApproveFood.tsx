@@ -1,12 +1,13 @@
-// A clear Approve for the food (approved mockup, 21 Dec). Today shows Sorted's suggestion for the
-// day being planned in full, with one Approve. Anyone in the home can approve; once approved,
-// only that person changes it, and anyone else asks them (the database checks this too). If
-// nobody approves before the cook's visit, the cook still gets the suggestion.
+// Pick first, then Approve (mockup approved 21 Dec). Today shows the day being planned with
+// Pick as the main button; approving Sorted's idea as it is stays a smaller option. Picking never
+// approves: the Approve tap on the review screen does. Anyone in the home can approve; once
+// approved, only that person changes it, and anyone else asks them (the database checks this
+// too). If nobody approves before the cook's visit, the cook still gets the food.
 import type { ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Plate } from "../components/Plate";
 import { ErrorNote } from "../components/ui";
-import { checkDeadline, cookCanCheck, dayName, whenLabel, type ChangeRequest, type DayCards, type HomeFacts, type MealRow } from "../lib/engines";
+import { checkDeadline, cookCanCheck, dayName, needsApproval, whenLabel, type ChangeRequest, type DayCards, type HomeFacts, type MealRow } from "../lib/engines";
 import { capital, useRun } from "./common";
 import { amountOf } from "./Tomorrow";
 
@@ -84,6 +85,7 @@ function Meals({ f, day }: { f: HomeFacts; day: DayCards }) {
           <div key={m.meal} className="approve-meal">
             <span className="mk">
               {m.meal} · for {people}
+              {m.dishes.length && !m.no_cooking ? (m.suggested ? " · Sorted's idea" : m.picked_by ? ` · picked by ${m.picked_by}` : "") : ""}
             </span>
             {m.no_cooking ? (
               <span className="name">{NO_COOKING[m.no_cooking] ?? "No cooking"}</span>
@@ -110,13 +112,18 @@ function Meals({ f, day }: { f: HomeFacts; day: DayCards }) {
   );
 }
 
+/** A day still to pick or approve: a meal with nothing on it, or food nobody has approved yet. */
+function waiting(d: DayCards) {
+  return d.cards.some((c) => !c.locked && (needsApproval(c.meal) || (!c.meal.dishes.length && !c.meal.no_cooking && !c.meal.checked_at)));
+}
+
 export function ApproveFood({ f, days }: { f: HomeFacts; days: DayCards[] }) {
-  const nav = useNavigate();
   const { run, busy, error, toast } = useRun();
   const now = new Date();
   const cook = capital(f.cook?.name ?? "your cook");
-  const open = days.filter((d) => d.cards.some((c) => c.meal.suggested));
+  const open = days.filter(waiting);
   const me = f.me?.id;
+  const meals = f.schedule?.meals.length ? f.schedule.meals : ["lunch", "dinner"];
 
   let body: ReactNode = null;
   if (open.length) {
@@ -124,30 +131,36 @@ export function ApproveFood({ f, days }: { f: HomeFacts; days: DayCards[] }) {
     const name = dayWord(first.date, now);
     const hers = cookCanCheck(f, first.date, now);
     const deadline = f.schedule ? checkDeadline(first.date, f.schedule) : null;
-    async function approve() {
-      if (!(await run("confirm_day", { p_household: f.household.id, p_date: first.date }, `${name} approved`))) return;
-      // A day the cook can't check: tick what's at home, and the rest goes in the cart.
-      if (!hers) nav(`/tomorrow/${first.date}/needs`);
-    }
+    // Untouched (Sorted's idea, or empty): Pick is the main step. Picked: only the Approve is left.
+    const toPick = first.cards.some((c) => c.meal.suggested || (!c.meal.dishes.length && !c.meal.no_cooking));
+    const firstMeal = first.cards.find((c) => meals.includes(c.meal.meal))?.meal.meal ?? meals[0];
     body = (
       <>
-        {open.length > 1 && <h3>Approve your first two days</h3>}
+        {open.length > 1 && <h3>Your first two days</h3>}
         <div className="card ask approve-card">
           <span>
             <b>
               {open.length > 1 ? "1. " : ""}
               {name}
             </b>{" "}
-            <span className="pill">{hers ? `${cook} checks` : "you check"}</span>
+            <span className="pill">{hers && deadline ? `${cook} checks it ${whenLabel(deadline)}` : "you check"}</span>
           </span>
-          <span className="small">{hers && deadline ? `Suggested by Sorted · ${cook} checks it ${whenLabel(deadline)}` : "Suggested by Sorted · after you approve, tick what's at home"}</span>
+          <span className="small">{toPick ? "Not picked yet. Sorted's idea is below." : "Picked, not approved yet. Nothing is final until someone approves."}</span>
           <Meals f={f} day={first} />
-          <button className="btn" disabled={busy} onClick={approve}>
-            Approve {name}
-          </button>
-          <Link className="btn ghost" to={`/tomorrow/${first.date}`}>
-            Change a dish
-          </Link>
+          {toPick ? (
+            <>
+              <Link className="btn" to={`/pick/${first.date}/${firstMeal}?flow=1`}>
+                Pick {name}'s food
+              </Link>
+              <Link className="link center" to={`/tomorrow/${first.date}`}>
+                Or approve Sorted's idea as it is
+              </Link>
+            </>
+          ) : (
+            <Link className="btn" to={`/tomorrow/${first.date}`}>
+              Approve {name}
+            </Link>
+          )}
         </div>
         {open.slice(1).map((d, k) => (
           <div key={d.date} className="card approve-next">
@@ -157,20 +170,20 @@ export function ApproveFood({ f, days }: { f: HomeFacts; days: DayCards[] }) {
               </b>{" "}
               <span className="pill">{cookCanCheck(f, d.date, now) ? `${cook} checks` : "you check"}</span>
             </span>
-            <span className="small muted">{d.cards.map((c) => mealLine(c.meal)).filter(Boolean).join(" · ")}</span>
+            <span className="small muted">Next, after {name}</span>
           </div>
         ))}
       </>
     );
   } else {
-    // Nothing waiting: the day just planned, approved, until the cook checks it.
+    // Nothing waiting: the day just planned shows as approved, with who approved it.
     const last = days[days.length - 1];
     const planned = last?.cards.filter((c) => c.meal.dishes.length || c.meal.no_cooking) ?? [];
-    const by = [...new Set(planned.map((c) => c.meal.picked_by).filter(Boolean))] as string[];
-    if (last && planned.length && by.length && planned.every((c) => !c.meal.checked_at && !c.meal.suggested)) {
+    const by = [...new Set(planned.map((c) => c.meal.approved_by).filter(Boolean))] as string[];
+    if (last && planned.length && by.length && planned.every((c) => c.meal.approved_by_id && !c.meal.checked_at)) {
       const name = dayWord(last.date, now);
       const deadline = f.schedule && cookCanCheck(f, last.date, now) ? checkDeadline(last.date, f.schedule) : null;
-      const mineAll = planned.every((c) => c.meal.picked_by_id === me);
+      const mineAll = planned.every((c) => c.meal.approved_by_id === me);
       body = (
         <div className="card approved">
           <span className="tick" aria-hidden="true">
@@ -182,8 +195,9 @@ export function ApproveFood({ f, days }: { f: HomeFacts; days: DayCards[] }) {
               by {by.map(capital).join(" and ")}
               {deadline ? ` · ${cook} checks it ${whenLabel(deadline)}` : ""}
             </span>
+            <span className="small muted">{planned.map((c) => mealLine(c.meal)).join(" · ")}</span>
             {mineAll && (
-              <button className="link" disabled={busy} onClick={() => run("unapprove_day", { p_household: f.household.id, p_date: last.date }, `${name} is a suggestion again`)}>
+              <button className="link" disabled={busy} onClick={() => run("unapprove_day", { p_household: f.household.id, p_date: last.date }, `${name} is waiting for an Approve again`)}>
                 Undo
               </button>
             )}

@@ -1,5 +1,6 @@
-// A clear Approve for the food: anyone in the home approves Sorted's suggestion; once approved,
-// only the approver changes it, and anyone else asks them. Another home sees none of it.
+// Pick first, then Approve: picking never approves, only the Approve tap does. Anyone in the home
+// approves; once approved, only the approver changes it, and anyone else asks them. Another home
+// sees none of it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
 import { anon, as, freshDatabase, newPhone, refused, service } from "./helpers.ts";
@@ -35,12 +36,24 @@ afterAll(async () => {
 });
 
 describe("approving the food", () => {
-  it("anyone in the home can approve; the approver is named", async () => {
+  it("picking alone never approves", async () => {
+    const [a] = await dishes();
     expect((await dinner()).suggested).toBe(true);
+    await as(db, rahul, `select public.plan_meal($1, ${D}, 'dinner', $2)`, [sharma, JSON.stringify([{ dish_id: a }])]);
+    const m = await dinner();
+    expect(m.picked_by).toBe("Rahul");
+    expect(m.approved_by_id).toBeNull();
+    // Not approved, so anyone can still change it.
+    await as(db, priya, `select public.plan_meal($1, ${D}, 'dinner', $2)`, [sharma, JSON.stringify([{ dish_id: a }])]);
+  });
+
+  it("anyone in the home can approve; the approver is named", async () => {
     await as(db, priya, `select public.confirm_day($1, ${D})`, [sharma]);
     const m = await dinner();
     expect(m.suggested).toBe(false);
-    expect(m.picked_by).toBe("Priya");
+    expect(m.approved_by).toBe("Priya");
+    expect(m.approved_at).toBeTruthy();
+    expect((await facts()).meals.filter((x) => x.dishes.length).every((x) => x.approved_by === "Priya")).toBe(true);
   });
 
   it("someone else can't change approved food, only ask", async () => {
@@ -63,7 +76,7 @@ describe("approving the food", () => {
     await as(db, priya, "select public.decide_meal_change($1, true)", [id]);
     const m = await dinner();
     expect(m.dishes.map((d) => d.dish_id)).toEqual([c]);
-    expect(m.picked_by).toBe("Priya");
+    expect(m.approved_by).toBe("Priya");
     expect((await facts()).change_requests[0].status).toBe("allowed");
   });
 
@@ -71,11 +84,13 @@ describe("approving the food", () => {
     const [a] = await dishes();
     await as(db, priya, `select public.plan_meal($1, ${D}, 'dinner', $2)`, [sharma, JSON.stringify([{ dish_id: a }])]);
     expect((await as(db, rahul, `select public.unapprove_day($1, ${D}) as n`, [sharma]))[0].n).toBe(0);
+    expect((await dinner()).approved_by).toBe("Priya");
     expect((await as(db, priya, `select public.unapprove_day($1, ${D}) as n`, [sharma]))[0].n).toBe(2);
-    expect((await dinner()).suggested).toBe(true);
-    // Suggested again: anyone can change it.
+    expect((await dinner()).approved_by_id).toBeNull();
+    // Waiting for an Approve again: anyone can change it.
     await as(db, rahul, `select public.plan_meal($1, ${D}, 'dinner', $2)`, [sharma, JSON.stringify([{ dish_id: a }])]);
     expect((await dinner()).picked_by).toBe("Rahul");
+    expect((await dinner()).approved_by_id).toBeNull();
   });
 
   it("the cook's side and Sorted's jobs are never blocked", async () => {

@@ -1,14 +1,17 @@
--- A clear Approve for the food (21 Dec).
+-- A clear Approve for the food (21 Dec; order fixed the same evening: pick first, then approve).
 --
--- 1. Sorted's suggestion stays "suggested" until someone in the home approves it (confirm_day,
---    as before: any member). The member who approved, or picked, a meal is its approver
---    (meals.picked_by). If nobody approves before the cook's visit, the cook still gets the
---    suggestion, as before: cooking never stops.
+-- 1. Picking never approves. A meal is approved only when someone in the home taps Approve for
+--    its day (confirm_day; any member). That member is its approver (meals.approved_by). If
+--    nobody approves before the cook's visit, the cook still gets the food: cooking never stops.
 -- 2. Once approved, only the approver changes it. Anyone else asks: a change request that the
 --    approver allows or keeps. The guard is in the database, so every way of changing a meal is
 --    covered. The cook's side and Sorted's own jobs (no member) are never blocked, and neither is
 --    anyone once the approver has left the home.
 -- 3. The approver can take an approval back (unapprove_day) until the cook has checked the day.
+
+alter table public.meals add column approved_by uuid references public.members (id) on delete set null;
+alter table public.meals add column approved_at timestamptz;
+comment on column public.meals.approved_by is 'Who tapped Approve for this meal''s day. Picking alone never sets it.';
 
 -- Who approved a meal, if someone else must ask them first. Null: go ahead.
 create or replace function private.approver_to_ask(m public.meals)
@@ -17,11 +20,11 @@ as $$
 declare
   v_me uuid;
 begin
-  if m.suggested or m.picked_by is null then return null; end if;
+  if m.approved_by is null then return null; end if;
   v_me := private.my_member_id(m.household_id);
-  if v_me is null or v_me = m.picked_by then return null; end if;
-  if not exists (select 1 from public.members x where x.id = m.picked_by and x.status = 'active') then return null; end if;
-  return m.picked_by;
+  if v_me is null or v_me = m.approved_by then return null; end if;
+  if not exists (select 1 from public.members x where x.id = m.approved_by and x.status = 'active') then return null; end if;
+  return m.approved_by;
 end;
 $$;
 
@@ -148,18 +151,36 @@ $$;
 revoke execute on function public.decide_meal_change(uuid, boolean) from public, anon;
 grant execute on function public.decide_meal_change(uuid, boolean) to authenticated, service_role;
 
--- Take back your own approval of a day, until the cook has checked it: the meals are Sorted's
--- suggestion again. Meals someone else approved stay as they are.
+-- Approve: the day's food, as it stands now, is the home's. Whoever taps it is the approver of
+-- every meal of that day not yet approved. Picking alone never does this.
+create or replace function public.confirm_day(p_household uuid, p_date date)
+returns void language plpgsql volatile security definer set search_path = ''
+as $$
+declare v_me uuid;
+begin
+  perform private.require_member(p_household);
+  v_me := private.my_member_id(p_household);
+  update public.meals set suggested = false, picked_by = coalesce(picked_by, v_me)
+  where household_id = p_household and date = p_date and suggested;
+  update public.meals m set approved_by = v_me, approved_at = now()
+  where m.household_id = p_household and m.date = p_date and m.approved_by is null
+    and (m.no_cooking is not null or exists (select 1 from public.meal_dishes d where d.meal_id = m.id));
+end;
+$$;
+revoke execute on function public.confirm_day(uuid, date) from public, anon;
+grant execute on function public.confirm_day(uuid, date) to authenticated, service_role;
+
+-- Take back your own approval of a day, until the cook has checked it. The dishes stay as they
+-- are, waiting for an Approve again. Meals someone else approved stay as they are.
 create or replace function public.unapprove_day(p_household uuid, p_date date)
 returns int language plpgsql volatile security definer set search_path = ''
 as $$
 declare n int;
 begin
   perform private.require_member(p_household);
-  update public.meals m set suggested = true, picked_by = null
-  where m.household_id = p_household and m.date = p_date and not m.suggested and m.no_cooking is null
-    and m.picked_by = private.my_member_id(p_household) and m.checked_at is null and not private.meal_locked(m)
-    and exists (select 1 from public.meal_dishes d where d.meal_id = m.id);
+  update public.meals m set approved_by = null, approved_at = null
+  where m.household_id = p_household and m.date = p_date
+    and m.approved_by = private.my_member_id(p_household) and m.checked_at is null and not private.meal_locked(m);
   get diagnostics n = row_count;
   return n;
 end;
@@ -201,6 +222,7 @@ begin
                                  lateral (select private.dish_for_meal(p_household, d.dish_id, d.home_dish_id, d.left_out, d.added) as dm offset 0) z
                             where d.meal_id = m.id), '[]'),
         'picked_at', m.picked_at, 'picked_by', private.member_name(m.picked_by), 'picked_by_id', m.picked_by, 'suggested', m.suggested,
+        'approved_by_id', m.approved_by, 'approved_by', private.member_name(m.approved_by), 'approved_at', m.approved_at,
         'checked_at', m.checked_at, 'checked_by', m.checked_by, 'check_sent_at', m.check_sent_at,
         'with_cook_at', m.with_cook_at, 'menu_sent_at', m.menu_sent_at, 'started_at', m.started_at, 'cooked_at', m.cooked_at
       ) order by m.date, m.meal)

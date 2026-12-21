@@ -1,4 +1,5 @@
-// A clear Approve for the food: Priya sets up a home, approves the first two days on Today,
+// Pick first, then Approve: Priya sets up a home, picks Tuesday then approves it, approves
+// Wednesday the short way (Sorted's idea as it is),
 // Rahul joins and asks to change a meal Priya approved, and Priya allows it. Saves a screenshot
 // of every step. Needs: pnpm db:local, pnpm dev:stack, the web app on :5173.
 // Screenshots go to build/e2e-shots/approve-food/.
@@ -53,17 +54,32 @@ await priya.locator(".bottom-bar .btn").click(); // "Plan Tue and Wed" opens Tod
 // First-day prompts ("Who else is in your home?", "Connect Zepto"): later.
 for (let k = 0; k < 4; k++) await priya.getByRole("button", { name: "Later", exact: true }).click({ timeout: 3000 }).catch(() => {});
 
-// Day 1 on Today: approve Tuesday (you check it), then Wednesday (Rekha checks it).
-await priya.getByText(/Approve your first two days/).waitFor();
-await shot(priya, "day1-approve-first-of-two");
-await priya.locator(".approve-card .btn").first().click();
+// Day 1 on Today: pick Tuesday (lunch, then dinner), then approve it; it's yours to check.
+await priya.getByText(/Your first two days/).waitFor();
+await shot(priya, "day1-today-pick-first");
+await priya.locator(".approve-card .btn").first().click(); // Pick Tuesday's food
+await priya.waitForURL(/\/pick\/.*lunch\?flow=1/);
+await shot(priya, "day1-pick-lunch", false);
+await priya.locator(".bottom-bar .btn").click(); // Next: Tuesday dinner (Sorted's idea kept)
+await priya.waitForURL(/\/pick\/.*dinner\?flow=1/);
+await shot(priya, "day1-pick-dinner", false);
+await priya.locator(".bottom-bar .btn").click(); // Next: approve Tuesday
+await priya.waitForURL(/\/tomorrow\/[\d-]+$/);
+await priya.getByText(/Approve Tuesday\?|Approve \w+\?/).waitFor();
+await shot(priya, "day1-approve-after-picking");
+await priya.locator(".bottom-bar .btn").first().click(); // Approve Tuesday
 await priya.waitForURL(/needs/);
 await shot(priya, "day1-tuesday-whats-at-home");
 await priya.locator(".bottom-bar .btn").first().click();
+// Wednesday the short way: approve Sorted's idea as it is.
 await priya.goto(APP + "/");
 await priya.locator(".approve-card").first().waitFor();
-await shot(priya, "day1-approve-wednesday");
-await priya.locator(".approve-card .btn").first().click();
+await shot(priya, "day1-wednesday-to-pick");
+await priya.getByText("Or approve Sorted's idea as it is").click();
+await priya.waitForURL(/\/tomorrow\/[\d-]+$/);
+await shot(priya, "day1-wednesday-short-way");
+await priya.locator(".bottom-bar .btn").first().click(); // Approve Wednesday
+await priya.waitForURL(APP + "/");
 await priya.locator(".card.approved").waitFor();
 await shot(priya, "day1-approved");
 
