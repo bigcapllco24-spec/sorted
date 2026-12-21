@@ -47,6 +47,7 @@ export interface CookInfo {
   consent_at: IsoDateTime | null;
   uses_app?: boolean; // signed in to the cook's side of the app
   gender?: CookGender; // set by this home's admin; never shown to the cook
+  language?: CookLanguage; // her own language: WhatsApp writes in it (English or Hinglish for now)
 }
 
 export interface CookSchedule {

@@ -421,3 +421,51 @@ describe("a dinner-only home", () => {
     expect(text.toLowerCase()).not.toContain("lunch");
   });
 });
+
+describe("English on WhatsApp", () => {
+  const english = () => {
+    const f = sharma(week());
+    f.cook = { ...f.cook!, language: "en" };
+    return f;
+  };
+
+  it("a cook whose language is English gets the visit, the buttons and the list in English", () => {
+    const f = english();
+    const d = say("Sharma", f, at(16, "10:32"));
+    const body = d.replies[0]!.body;
+    expect(body).toMatch(/^Namaste! \*Sharma ghar\*/);
+    expect(body).toContain("*Today's lunch* (4 people):");
+    expect(body).toContain("*For tomorrow's lunch* (Thursday, 4 people):");
+    expect(body).toContain("Is everything for today and tomorrow at home?");
+    expect(body).not.toMatch(/\b(log|aaj|kal|tamatar|pyaz|hai)\b/i);
+    expect(d.replies[0]!.buttons).toEqual(["Yes, all there", "Something's missing"]);
+    const ask = say("Something's missing", f, at(16, "10:33"), d.question as OpenQuestion);
+    expect(ask.replies[0]!.list!.button).toBe("Choose items");
+    expect(ask.replies[0]!.list!.sections[0]!.title).toBe("Today: Aloo gobi");
+  });
+
+  it("understands English answers: no paneer, tomatoes low", () => {
+    const f = english();
+    const v = say("Sharma", f, at(16, "10:32"));
+    const d = say("no paneer, tomatoes low", f, at(16, "10:34"), v.question as OpenQuestion);
+    expect(d.replies[0]!.body).toBe("*Sharma ghar*: paneer and tomato (low) added to the list. I've told the family, thank you!");
+  });
+
+  it("\"English\" or \"Hinglish\" changes her language, answers in the new one and asks the waiting question again", () => {
+    const h = sharma(week());
+    const v = say("Sharma", h, at(16, "10:32"));
+    const d = say("I want english", h, at(16, "10:33"), v.question as OpenQuestion);
+    expect(d.actions).toContainEqual({ type: "language", language: "en" });
+    expect(d.replies[0]!.body).toContain("okay, I'll write in English from now on.");
+    expect(d.replies[0]!.body).toContain("Is everything for today and tomorrow at home?");
+    expect(d.replies[0]!.buttons).toEqual(["Yes, all there", "Something's missing"]);
+    const back = say("hinglish", english(), at(16, "10:34"));
+    expect(back.actions).toContainEqual({ type: "language", language: "hinglish" });
+    expect(back.replies[0]!.body).toContain("theek hai ji, ab se Hinglish mein likhenge.");
+  });
+
+  it("an English day off is understood", () => {
+    const d = say("day off tomorrow", english(), at(16, "12:00"));
+    expect(d.replies[0]!.body).toBe("Day off tomorrow? Shall I tell Sharma ghar?");
+  });
+});
