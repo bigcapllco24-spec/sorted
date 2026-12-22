@@ -57,14 +57,18 @@ export interface CatalogItem {
 /** Sorted's dishes with their main ingredients, and every item (for typing your own dish or list). Loaded once. */
 const CATALOG_KEY = "sorted-catalog-v2";
 type Catalog = { dishes: DishOption[]; items: CatalogItem[] };
-/** The copy saved on this phone last time, so Pick food opens with dishes at once. */
+/** The copy saved on this phone last time, so Pick food opens with dishes at once. Read once: it is big, and screens ask on every tap. */
+let catalogCopy: { data: Catalog; at: number } | null | undefined;
 function savedCatalog(): { data: Catalog; at: number } | undefined {
-  try {
-    const raw = localStorage.getItem(CATALOG_KEY);
-    return raw ? (JSON.parse(raw) as { data: Catalog; at: number }) : undefined;
-  } catch {
-    return undefined;
+  if (catalogCopy === undefined) {
+    try {
+      const raw = localStorage.getItem(CATALOG_KEY);
+      catalogCopy = raw ? (JSON.parse(raw) as { data: Catalog; at: number }) : null;
+    } catch {
+      catalogCopy = null;
+    }
   }
+  return catalogCopy ?? undefined;
 }
 
 export function useCatalog() {
@@ -108,8 +112,9 @@ export function useCatalog() {
         ...(flags.get(d.id) ?? { diet: "veg", jain_safe: false, has_onion_garlic: true }),
       }));
       const catalog = { dishes: options, items: (items.data ?? []) as CatalogItem[] };
+      catalogCopy = { data: catalog, at: Date.now() };
       try {
-        localStorage.setItem(CATALOG_KEY, JSON.stringify({ data: catalog, at: Date.now() }));
+        localStorage.setItem(CATALOG_KEY, JSON.stringify(catalogCopy));
       } catch {
         // a full phone just means no saved copy
       }
