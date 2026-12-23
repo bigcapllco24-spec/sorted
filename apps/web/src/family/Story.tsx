@@ -1,5 +1,5 @@
-// The story around setup (approved mockup, 21 Dec): two screens before the first step that show
-// the daily kitchen chase and what Sorted does about it, a small "what this does" card on the
+// The story around setup (approved mockup, 21 Dec): two screens that open the app for a new
+// person, before they add their home, and show the daily kitchen chase and what Sorted does about it, a small "what this does" card on the
 // setup steps, and one simple screen at the end: today pick 2 days, from tomorrow pick 1.
 // Everything here is drawn with CSS from the home's own answers: no pictures to download.
 import { useState, type ReactNode } from "react";
@@ -19,17 +19,17 @@ const CHAT: { me?: boolean; text: string; at: string; sep?: string }[] = [
   { me: true, text: "Phir se?! 🤦", at: "10:35 AM" },
 ];
 
-/** Two screens before setup. Tap to move on, so everyone reads at their own pace. */
-export function SetupStory({ onDone }: { onDone: () => void }) {
+/** The first two screens of the app. Tap to move on, so everyone reads at their own pace. */
+export function SetupStory({ onDone, onSkip }: { onDone: () => void; onSkip: () => void }) {
   const [i, setI] = useState(0);
-  const done = () => {
+  const leave = (go: () => void) => {
     localStorage.setItem(STORY_KEY, "1");
-    onDone();
+    go();
   };
   return (
     <div className="page no-nav story">
       <div className="top">
-        <button className="link" style={{ marginLeft: "auto" }} onClick={done}>
+        <button className="link" style={{ marginLeft: "auto" }} onClick={() => leave(onSkip)}>
           Skip
         </button>
       </div>
@@ -83,7 +83,7 @@ export function SetupStory({ onDone }: { onDone: () => void }) {
           <span className={i === 0 ? "on" : ""} />
           <span className={i === 1 ? "on" : ""} />
         </div>
-        <button className="btn" onClick={() => (i === 0 ? setI(1) : done())}>
+        <button className="btn" onClick={() => (i === 0 ? setI(1) : leave(onDone))}>
           {i === 0 ? "There's an easier way" : "Set up my home"}
         </button>
       </div>
