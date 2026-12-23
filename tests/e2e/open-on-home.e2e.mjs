@@ -32,12 +32,13 @@ const isAt = async (p, want, what) => {
 
 let cook = 0;
 async function setUp(p) {
+  // The story comes first, once; Skip shows every way in.
+  await btn(p, "Skip").or(p.getByText("Set up my home")).first().waitFor();
+  if (await btn(p, "Skip").isVisible()) await btn(p, "Skip").click();
   await p.getByText("Set up my home").click();
   await p.locator("#home").fill("Sharma ghar");
   await p.locator("#name").fill("Priya");
   await btn(p, "Continue").click();
-  await btn(p, "Skip").or(p.getByText("Who eats at home?")).first().waitFor();
-  if (await btn(p, "Skip").isVisible()) await btn(p, "Skip").click(); // the story, the first time only
   await p.getByText("Who eats at home?").waitFor();
   await btn(p, "Next").click();
   await p.getByText("How does your home eat?").waitFor();
