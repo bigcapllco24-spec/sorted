@@ -34,7 +34,7 @@ export function SetupStory({ onDone, onSkip }: { onDone: () => void; onSkip: () 
         </button>
       </div>
       {i === 0 ? (
-        <>
+        <div className="story-body">
           <div className="eyebrow">Sound familiar?</div>
           <h1 className="story-head">The daily kitchen chase.</h1>
           <div className="chat" role="list" aria-label="A chat with the cook">
@@ -43,7 +43,7 @@ export function SetupStory({ onDone, onSkip }: { onDone: () => void; onSkip: () 
               <b>Rekha (cook)</b>
             </div>
             {CHAT.map((m, k) => (
-              <div key={k} role="listitem" style={{ animationDelay: `${0.25 + k * 0.6}s` }} className="chat-in">
+              <div key={k} role="listitem" style={{ animationDelay: `${0.25 + k * 0.6}s` }} className={`chat-in${k > 0 && !m.sep && Boolean(CHAT[k - 1]!.me) !== Boolean(m.me) ? " turn" : ""}`}>
                 {m.sep && (
                   <div className="chat-sep">
                     <span>{m.sep}</span>
@@ -56,27 +56,18 @@ export function SetupStory({ onDone, onSkip }: { onDone: () => void; onSkip: () 
               </div>
             ))}
           </div>
-        </>
+        </div>
       ) : (
-        <>
+        <div className="story-body">
           <div className="brand-mark big">Sorted :)</div>
-          <h2 style={{ margin: 0 }}>Your kitchen, planned two days ahead.</h2>
+          <h2>Your kitchen, planned two days ahead.</h2>
           <ol className="promise">
-            <li>
-              <b>You pick the day after tomorrow</b>
-              <span>Sorted suggests the food. One tap if it looks good.</span>
-            </li>
-            <li>
-              <b>Your cook checks the kitchen</b>
-              <span>On WhatsApp, during the visit. Says what's missing by voice.</span>
-            </li>
-            <li>
-              <b>Zepto brings it by evening</b>
-              <span>Sorted fills the cart at 7 PM. You check and pay.</span>
-            </li>
+            <li>You pick the food</li>
+            <li>Your cook checks the kitchen</li>
+            <li>Zepto brings what's missing</li>
           </ol>
-          <p className="muted">Setup takes about 2 minutes.</p>
-        </>
+          <p className="muted">Setup takes 2 minutes.</p>
+        </div>
       )}
       <div className="bottom-bar">
         <div className="dots">
