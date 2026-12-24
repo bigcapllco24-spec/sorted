@@ -64,3 +64,46 @@ export function mealsToRate(f: HomeFacts, today: IsoDate): MealRow[] {
 export function dishKey(d: { dish_id: string | null; home_dish_id: string | null }): string {
   return d.dish_id ? `d:${d.dish_id}` : `h:${d.home_dish_id}`;
 }
+
+// ---------- Away for a few days ----------
+
+/** One person out for every meal of two or more days in a row. */
+export interface Away {
+  member_id: string;
+  name: string;
+  from: IsoDate;
+  until: IsoDate; // the last day away
+  open: boolean; // the stretch runs to the edge of what the app can see, so the last day isn't known
+}
+
+/**
+ * Who is away, read from the "out" notes: a person out for every meal the cook makes, two or more
+ * days running from today on. Facts carry notes for today and the next 10 days.
+ */
+export function awayStretches(f: HomeFacts, today: IsoDate, days = 11): Away[] {
+  const meals: Meal[] = f.schedule?.meals.length ? f.schedule.meals : ["lunch", "dinner"];
+  const out = new Set((f.notes ?? []).filter((n) => n.kind === "out" && n.member_id).map((n) => `${n.member_id}/${n.date}/${n.meal}`));
+  const dates = Array.from({ length: days }, (_, i) => addDays(today, i));
+  const all: Away[] = [];
+  for (const m of f.members ?? []) {
+    const gone = (d: IsoDate) => meals.every((meal) => out.has(`${m.id}/${d}/${meal}`));
+    let from: IsoDate | null = null;
+    dates.forEach((d, i) => {
+      const is = gone(d);
+      if (is && !from) from = d;
+      const last = i === dates.length - 1;
+      if (from && (!is || last)) {
+        const until = is ? d : dates[i - 1]!;
+        if (until > from) all.push({ member_id: m.id, name: m.name, from, until, open: is && last });
+        from = null;
+      }
+    });
+  }
+  return all;
+}
+
+/** "Rohan is away till Sunday", for a day inside a stretch. */
+export function awayWords(a: Away, me: string | null | undefined, dayOf: (d: IsoDate) => string): string {
+  const who = a.member_id === me ? "You are" : `${a.name[0]!.toUpperCase()}${a.name.slice(1)} is`;
+  return a.open ? `${who} away` : `${who} away till ${dayOf(a.until)}`;
+}

@@ -9,7 +9,7 @@ import { useSession } from "../lib/session";
 import { MealLine } from "./Home";
 import { FamilyNav, askWords, capital } from "./common";
 import { Sheet } from "../components/ui";
-import { AddDish, KitchenNotes, ThankCook } from "./WeekTogether";
+import { AddDish, AwayLines, KitchenNotes, ThankCook } from "./WeekTogether";
 import "./week.css";
 
 /** Sorted reads meals from yesterday to 10 days ahead, so the week view stops there. */
@@ -174,6 +174,7 @@ function WeekDay({ f, date, today, onNotes }: { f: HomeFacts; date: string; toda
             Pick {date === today ? "today's" : `${dayLabel(date, today)}'s`} food
           </Link>
         )}
+        <AwayLines f={f} date={date} />
         {!off && (
           <button className="link" style={{ textAlign: "left" }} onClick={onNotes}>
             Guests or someone out?
