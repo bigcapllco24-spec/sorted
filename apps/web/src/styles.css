@@ -760,5 +760,7 @@ body:has(.needs-you)::after { height: calc(196px + env(safe-area-inset-bottom));
 /* Nothing shows under the bottom menu. Some phone browsers float their own toolbar over the page and
    draw the page in the strip below Sorted's menu; the cover reaches down past the screen's edge so
    that strip is plain background, never a slice of a card. */
-body:has(.nav)::after { box-shadow: 0 160px 0 0 var(--bg); }
-.bottom-bar { box-shadow: 0 160px 0 0 var(--bg); }
+/* A shadow is a copy moved down, not a stretch: the copies step by 40px so no gap opens under a short cover. */
+body:has(.nav)::after { box-shadow: 0 40px 0 0 var(--bg), 0 80px 0 0 var(--bg), 0 120px 0 0 var(--bg), 0 160px 0 0 var(--bg); }
+.bottom-bar { box-shadow: 0 40px 0 0 var(--bg), 0 80px 0 0 var(--bg), 0 120px 0 0 var(--bg), 0 160px 0 0 var(--bg); }
+.bottom-bar:has(.bar-sum) { box-shadow: 0 -1px 0 var(--line), 0 40px 0 0 var(--bg), 0 80px 0 0 var(--bg), 0 120px 0 0 var(--bg), 0 160px 0 0 var(--bg); }

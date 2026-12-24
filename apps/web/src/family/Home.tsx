@@ -584,8 +584,9 @@ function NeedsYou({ f, asks, calm }: { f: HomeFacts; asks: HomeAsk[]; calm: { ti
             disabled={busy}
             onClick={async () => {
               const was = said;
-              setSaid(null);
+              // The answer stays up until the undo has landed, so the calm line doesn't flash in between.
               await run("undo_cooked", { p_household: householdId, p_date: was.date, p_meal: was.meal });
+              setSaid(null);
             }}
           >
             Undo
