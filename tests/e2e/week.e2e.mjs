@@ -90,12 +90,13 @@ for (const round of [1, 2]) {
   await sheet.getByRole("button", { name: /Away for a few days/ }).click();
   await sheet.getByRole("group", { name: "Back on" }).locator(".day").nth(2).click(); // back on the fourth day from today
   ok((await sheet.locator(".line").innerText()).includes("for 3 days"), "the form says how long: 3 days");
+  ok((await sheet.getByRole("button", { name: "Done", exact: true }).count()) === 0, "one main button on the several-days form");
   await shot(priya, "away-form", false);
   await sheet.getByRole("button", { name: "Mark away", exact: true }).click();
   await priya.getByText(/You are marked away till/).waitFor();
   const outs = (await db.query("select count(*)::int as n from public.meal_notes where household_id = $1 and kind = 'out' and date >= $2 and date < $3", [home, from, back])).rows[0].n;
   ok(outs === 6, "saved: out of lunch and dinner for three days");
-  if (await sheet.count()) await sheet.getByRole("button", { name: "Done", exact: true }).click();
+  ok((await sheet.count()) === 0, "the sheet closes back to Week after Mark away");
   const line = priya.locator(`#day-${tomorrow}`).getByRole("button", { name: /You are away till/ });
   await line.waitFor();
   await shot(priya, "away-on-the-day");

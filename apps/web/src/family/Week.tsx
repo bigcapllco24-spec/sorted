@@ -1,7 +1,7 @@
 // Week: every meal of a Monday-to-Sunday week. Food is approved a day at a time, not here.
 // It can be minimised to one day, like Google Calendar: the strip of days stays, and a tap on it
 // picks the day shown. This phone remembers which way it was left.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFacts } from "../lib/data";
 import { addDays, dayLabel, isCookDay, ist, mealCard, mealsOfDay, needsApproval, planDays, shortDay, weekDays, weekStart, type HomeFacts } from "../lib/engines";
@@ -21,6 +21,8 @@ export function Week() {
   const f = useFacts(householdId).data;
   const [params, setParams] = useSearchParams();
   const [notesFor, setNotesFor] = useState<string | null>(null);
+  const [awayForm, setAwayForm] = useState(false);
+  useEffect(() => setAwayForm(false), [notesFor]);
   const [small, setSmall] = useState(() => localStorage.getItem(SMALL_KEY) === "1");
   // Kept in the address, so coming back from a dish or Pick shows the same day.
   const picked = params.get("d");
@@ -113,10 +115,13 @@ export function Week() {
       {notesFor && (
         <Sheet onClose={() => setNotesFor(null)}>
           <h3>Guests or someone out?</h3>
-          <KitchenNotes key={notesFor} f={f} initialDate={notesFor} />
-          <button className="btn" onClick={() => setNotesFor(null)}>
-            Done
-          </button>
+          <KitchenNotes key={notesFor} f={f} initialDate={notesFor} onAway={setAwayForm} onSaved={() => setNotesFor(null)} />
+          {/* The several-days form has its own button; two main buttons would read as two ways to save. */}
+          {!awayForm && (
+            <button className="btn" onClick={() => setNotesFor(null)}>
+              Done
+            </button>
+          )}
         </Sheet>
       )}
       {(small && shownDay ? [shownDay] : days).map((d) => (

@@ -10,7 +10,7 @@
 // first plan covers two cooking days (setup ends on "Plan Tue and Wed"), so Home is told those
 // days in `firstDays` and asks about them too, until they pass.
 
-import type { HomeFacts, IsoDate, Meal } from "../../../shared/src/index.ts";
+import type { HomeEvent, HomeFacts, IsoDate, Meal, MealRow } from "../../../shared/src/index.ts";
 import { checkDeadline, clock, dayName, ist, isCookDay, mealWord, whenLabel } from "../days/days.ts";
 import { askCookedAt, cookCanCheck, listWords, mealCard, mealsOfDay, needsApproval, nextDay, planDays, type MealCard, type MealState } from "./meals.ts";
 
@@ -194,4 +194,23 @@ export function homePlan(f: HomeFacts, now: Date, firstDays: IsoDate[] = []): Ho
     } else calm = { title: "Nothing needs you", sub: "Plan later days in Week" };
   }
   return { meals, hero, nextDate, asks, calm };
+}
+
+// ---------- What the cook said about the dishes ----------
+
+/** The cook said yes to this meal's dishes by name, and nobody has changed them since. */
+export function cookConfirmed(m: Pick<MealRow, "checked_at" | "checked_by" | "picked_at" | "dishes">): boolean {
+  return m.checked_by === "cook" && !!m.checked_at && m.dishes.length > 0 && (!m.picked_at || Date.parse(m.checked_at) >= Date.parse(m.picked_at));
+}
+
+/**
+ * The cook said today that the dishes weren't clear, and hasn't confirmed any meal since.
+ * Stays on Home for the day, so it is seen by whoever opens the app later.
+ */
+export function cookUnsure(f: HomeFacts, now: Date): HomeEvent | null {
+  const today = ist(now).date;
+  const e = (f.events ?? []).filter((x) => x.kind === "cook_unsure" && ist(new Date(x.created_at)).date === today).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  if (!e) return null;
+  const since = Date.parse(e.created_at);
+  return f.meals.some((m) => m.checked_by === "cook" && m.checked_at && Date.parse(m.checked_at) > since) ? null : e;
 }

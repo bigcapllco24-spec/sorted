@@ -168,6 +168,7 @@ export interface HomeFacts {
   me?: { id: Uuid; username: string; role: MemberRole } | null;
   members?: { id: Uuid; name: string }[]; // everyone in this home who uses the app
   notes?: MealNote[]; // out tonight, guests, late
+  away?: { id: Uuid; member_id: Uuid; name: string; from: IsoDate; back: IsoDate }[]; // trips still running or coming: out of every meal from `from`, back on `back`
   feedback?: DishFeedback[]; // the last week's taps after meals
   not_again?: string[]; // dish keys ("d:rajma", "h:<id>") someone said "not again" to lately
   dish_changes?: DishChange[]; // this home's usual way with a dish

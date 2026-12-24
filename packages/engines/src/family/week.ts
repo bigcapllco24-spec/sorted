@@ -67,43 +67,34 @@ export function dishKey(d: { dish_id: string | null; home_dish_id: string | null
 
 // ---------- Away for a few days ----------
 
-/** One person out for every meal of two or more days in a row. */
+/** One trip, as home_facts().away gives it: away from `from`, eating at home again on `back`. */
 export interface Away {
+  id: string;
   member_id: string;
   name: string;
   from: IsoDate;
-  until: IsoDate; // the last day away
-  open: boolean; // the stretch runs to the edge of what the app can see, so the last day isn't known
+  back: IsoDate;
+  /** The last day away. */
+  until: IsoDate;
 }
+
+/** The trips still running or coming, earliest first. */
+export function awayStretches(f: HomeFacts, today: IsoDate): Away[] {
+  return (f.away ?? [])
+    .filter((a) => a.back > today)
+    .map((a) => ({ ...a, until: addDays(a.back, -1) }))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+
+/** The trips that cover a day. */
+export const awayOn = (f: HomeFacts, today: IsoDate, date: IsoDate): Away[] => awayStretches(f, today).filter((a) => a.from <= date && date < a.back);
 
 /**
- * Who is away, read from the "out" notes: a person out for every meal the cook makes, two or more
- * days running from today on. Facts carry notes for today and the next 10 days.
+ * "Rohan is away till Sunday". A last day a week or more from today carries its date
+ * ("till Saturday, 2 Jan"), so it is never read as this week's Saturday.
  */
-export function awayStretches(f: HomeFacts, today: IsoDate, days = 11): Away[] {
-  const meals: Meal[] = f.schedule?.meals.length ? f.schedule.meals : ["lunch", "dinner"];
-  const out = new Set((f.notes ?? []).filter((n) => n.kind === "out" && n.member_id).map((n) => `${n.member_id}/${n.date}/${n.meal}`));
-  const dates = Array.from({ length: days }, (_, i) => addDays(today, i));
-  const all: Away[] = [];
-  for (const m of f.members ?? []) {
-    const gone = (d: IsoDate) => meals.every((meal) => out.has(`${m.id}/${d}/${meal}`));
-    let from: IsoDate | null = null;
-    dates.forEach((d, i) => {
-      const is = gone(d);
-      if (is && !from) from = d;
-      const last = i === dates.length - 1;
-      if (from && (!is || last)) {
-        const until = is ? d : dates[i - 1]!;
-        if (until > from) all.push({ member_id: m.id, name: m.name, from, until, open: is && last });
-        from = null;
-      }
-    });
-  }
-  return all;
-}
-
-/** "Rohan is away till Sunday", for a day inside a stretch. */
-export function awayWords(a: Away, me: string | null | undefined, dayOf: (d: IsoDate) => string): string {
-  const who = a.member_id === me ? "You are" : `${a.name[0]!.toUpperCase()}${a.name.slice(1)} is`;
-  return a.open ? `${who} away` : `${who} away till ${dayOf(a.until)}`;
+export function awayWords(a: Away, me: string | null | undefined, today: IsoDate, dayOf: (d: IsoDate) => string, dateOf: (d: IsoDate) => string): string {
+  const who = a.member_id === me ? "You are" : `${a.name.charAt(0).toUpperCase()}${a.name.slice(1)} is`;
+  const far = a.until >= addDays(today, 7);
+  return `${who} away till ${dayOf(a.until)}${far ? `, ${dateOf(a.until)}` : ""}`;
 }

@@ -15,7 +15,7 @@ import { ChangeAsks } from "./ApproveFood";
 import { Chip, ErrorNote, Sheet, useToast } from "../components/ui";
 import { Plate, Plates } from "../components/Plate";
 import { rpc, useFacts, usePeople } from "../lib/data";
-import { dayName, homePlan, ist, monthName, notesFor, notesLine, payDue, peopleFor, rupeesText, type HomeAsk, type HomeFacts, type HomeMeal, type HomeSpend, type MealCard, type MealState, type SpendPayment, firstPlanDays } from "../lib/engines";
+import { cookConfirmed, cookUnsure, dayName, homePlan, ist, monthName, notesFor, notesLine, payDue, peopleFor, rupeesText, type HomeAsk, type HomeFacts, type HomeMeal, type HomeSpend, type MealCard, type MealState, type SpendPayment, firstPlanDays } from "../lib/engines";
 import { DishLinks, FamilyNav, SettingsGear, capital, useRun } from "./common";
 import { useSession } from "../lib/session";
 import { useSuggestDays } from "../lib/suggest";
@@ -116,6 +116,7 @@ function NextMeal({ f, meals, first }: { f: HomeFacts; meals: HomeMeal[]; first:
           <h1 className="nm-title">{names.length ? <DishLinks m={m} /> : c.state === "no_cooking" ? "No cooking" : c.state === "not_picked" && shown.tone === "off" ? "No cooking" : "Nothing picked yet"}</h1>
           <span className="nm-line">
             {names.length || c.line !== "Not picked yet" ? c.line : m.date === ist(new Date()).date ? "Pick it and check what's at home" : ""}
+            {names.length > 0 && c.state !== "cooked" && cookConfirmed(m) && <> · {capital(f.cook?.name ?? "The cook")} confirmed it by name</>}
             {c.canUndoCooked && (
               <>
                 {" "}
@@ -428,6 +429,32 @@ function NeedsYou({ f, asks, calm }: { f: HomeFacts; asks: HomeAsk[]; calm: { ti
     }
   }
   if (cookNeed && !cookPlaced) needs.push(cookNeed);
+  // The cook wasn't sure which dish was meant: stays for the day, until they confirm or someone here has seen it.
+  const unsure = cookUnsure(f, new Date());
+  if (unsure && localStorage.getItem("sorted.seen.unsure") !== unsure.id) {
+    needs.unshift({
+      key: "unsure",
+      kicker: cook,
+      title: unsure.title,
+      sub: "A quick call clears it up",
+      act: see("unsure"),
+      sheet: (
+        <>
+          <h3>{unsure.title}</h3>
+          <span className="small muted">{unsure.body}</span>
+          <button
+            className="btn"
+            onClick={() => {
+              localStorage.setItem("sorted.seen.unsure", unsure.id);
+              setSheet(null);
+            }}
+          >
+            Got it
+          </button>
+        </>
+      ),
+    });
+  }
   // 4. The cook's pay, from the 1st until it is marked paid.
   const due = payDue(f.pay, today);
   if (due?.remind && f.cook) {
