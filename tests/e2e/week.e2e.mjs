@@ -30,11 +30,13 @@ const priya = await (await browser.newContext(phone)).newPage();
 priya.on("pageerror", (e) => errors.push(e.message));
 const btn = (p, name) => p.getByRole("button", { name, exact: false }).first();
 await priya.goto(APP);
+await btn(priya, "Skip").click(); // the story
 await priya.getByText("Set up my home").click();
 await priya.locator("#home").fill("Sharma ghar");
 await priya.locator("#name").fill("Priya");
 await btn(priya, "Continue").click();
-await btn(priya, "Skip").click();
+await btn(priya, "Skip").or(priya.getByText("Who eats at home?")).first().waitFor();
+if (await btn(priya, "Skip").isVisible()) await btn(priya, "Skip").click();
 await priya.getByText("Who eats at home?").waitFor();
 await btn(priya, "Next").click();
 await priya.getByText("How does your home eat?").waitFor();

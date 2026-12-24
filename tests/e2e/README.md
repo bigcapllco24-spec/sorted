@@ -64,3 +64,15 @@ the person was when they signed out, and that a reload never moves them to anoth
 ```
 node tests/e2e/open-on-home.e2e.mjs
 ```
+
+## Today: the next meal first
+
+`home.e2e.mjs` sets up a dinner-only home and walks Today: tonight as the big card, the bar above the
+tabs asking for today first and never for a day after the next cooking day, the calm green bar, the
+month's money with who paid (typed in, a Zepto order, the cook's pay), and what the cook asked for.
+
+```
+node tests/e2e/home.e2e.mjs
+```
+
+Screenshots are saved in `build/e2e-shots/home/`.
