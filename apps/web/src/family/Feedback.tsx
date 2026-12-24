@@ -104,6 +104,11 @@ function FeedbackSheet({ open, onClose, householdId, screen }: { open: boolean; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  // Cancel can come while the microphone is still on: the note it then hands back is dropped.
+  const cancelled = useRef(false);
+  useEffect(() => {
+    if (open) cancelled.current = false;
+  }, [open]);
 
   async function send() {
     setBusy(true);
@@ -119,7 +124,9 @@ function FeedbackSheet({ open, onClose, householdId, screen }: { open: boolean; 
       onClose();
       toast.show({ text: "Thanks. Your feedback was sent." });
     } catch (e) {
-      setError(friendlyError(e));
+      const why = friendlyError(e);
+      // Nothing is sent later by itself, so don't say it will be.
+      setError(why.startsWith("No internet") ? `No internet right now. Your ${typing ? "note" : "voice note"} is still here: tap send again when you're back online.` : why);
     } finally {
       setBusy(false);
     }
@@ -135,7 +142,7 @@ function FeedbackSheet({ open, onClose, householdId, screen }: { open: boolean; 
           {typing ? (
             <textarea id="fb" className="input" rows={4} maxLength={2000} autoFocus aria-label="Your feedback" aria-describedby="fb-about" placeholder="What's working, what's confusing, what's missing…" value={text} onChange={(e) => setText(e.target.value)} />
           ) : (
-            <VoiceNote voice={voice} onVoice={setVoice} onRecording={setRecording} onError={setError} disabled={busy} />
+            <VoiceNote voice={voice} onVoice={(wav) => !cancelled.current && setVoice(wav)} onRecording={setRecording} onError={setError} disabled={busy} />
           )}
           <ErrorNote error={error} />
           {(typing || voice) && (
@@ -159,6 +166,7 @@ function FeedbackSheet({ open, onClose, householdId, screen }: { open: boolean; 
             className="btn ghost"
             disabled={busy}
             onClick={() => {
+              cancelled.current = true;
               setVoice(null);
               setError(null);
               onClose();
@@ -175,6 +183,7 @@ function FeedbackSheet({ open, onClose, householdId, screen }: { open: boolean; 
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const BARS = 28;
+const TOO_SHORT = "That was too short. Tap, speak, then tap to stop.";
 
 /** Tap to speak, tap to stop, then listen back or record again. */
 function VoiceNote({ voice, onVoice, onRecording, onError, disabled }: { voice: Uint8Array | null; onVoice: (wav: Uint8Array | null) => void; onRecording: (on: boolean) => void; onError: (e: string | null) => void; disabled: boolean }) {
@@ -227,18 +236,21 @@ function VoiceNote({ voice, onVoice, onRecording, onError, disabled }: { voice: 
       return;
     }
     rec.current = r;
+    const from = Date.now();
     if (here.current) {
       setState("recording");
       onRecording(true);
     } else r.stop();
     try {
       const wav = await r.done;
-      if (isSilent(wav)) {
+      if (wavSeconds(wav) < 0.5) {
+        if (here.current) onError(TOO_SHORT);
+      } else if (isSilent(wav)) {
         if (here.current) onError("We couldn't hear anything. Try again, closer to the phone.");
-      } else if (wavSeconds(wav) >= 0.5) onVoice(wav);
-      else if (here.current) onError("That was too short. Tap, speak, then tap to stop.");
+      } else onVoice(wav);
     } catch {
-      if (here.current) onError("That recording did not work. Try again, or type instead.");
+      // A tap and a tap again leaves the phone nothing it can open.
+      if (here.current) onError(Date.now() - from < 1000 ? TOO_SHORT : "That recording did not work. Try again, or type instead.");
     } finally {
       rec.current = null;
       setState("idle");

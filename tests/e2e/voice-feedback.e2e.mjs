@@ -73,6 +73,19 @@ async function open(args) {
   const w = saved[0].wav;
   const loudest = Math.max(...new Int16Array(w.buffer.slice(w.byteOffset + 44, w.byteOffset + w.length)).map(Math.abs));
   check(loudest > 1000, `the beeps are in the recording (loudest ${loudest} of 32767)`);
+  // Cancel throws the note away, also when the microphone is still on.
+  const again = () => page.evaluate(() => window.dispatchEvent(new Event("sorted-feedback")));
+  await again();
+  await mic.click();
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForTimeout(800);
+  await again();
+  check(await mic.isVisible(), "cancel while recording leaves nothing behind");
+  await mic.click();
+  await stop.click();
+  await page.getByText("That was too short.").waitFor();
+  check(true, "a tap and a tap again says it was too short");
   await browser.close();
 }
 {
