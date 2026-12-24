@@ -456,7 +456,9 @@ export type CookTap =
   | { type: "ran_out"; household_id: Uuid; missing: TapMissing[] }
   | { type: "leave"; date: IsoDate; household_ids: Uuid[] }
   /** One dish, by name: "Theek hai" (ok true), or "Samajh nahi aaya", which tells the family. */
-  | { type: "dish"; household_id: Uuid; date: IsoDate; meal: Meal; position: number; ok: boolean };
+  | { type: "dish"; household_id: Uuid; date: IsoDate; meal: Meal; position: number; name: string; ok: boolean }
+  /** "Kuch aur banaya": today's cooked `meal` was really the later meal `other_id`; null when it was none of the planned ones. */
+  | { type: "swap"; household_id: Uuid; meal: Meal; other_id: Uuid | null };
 
 export type TapError = "not_cook" | "not_your_home" | "bad_request" | "menu_changed" | "nothing_to_report" | "bad_date";
 export type TapResult = { ok: true; said: string[] } | { ok: false; error: TapError };

@@ -15,7 +15,7 @@ import { ChangeAsks } from "./ApproveFood";
 import { Chip, ErrorNote, Sheet, useToast } from "../components/ui";
 import { Plate, Plates } from "../components/Plate";
 import { rpc, useFacts, usePeople } from "../lib/data";
-import { cookConfirmed, cookUnsure, swappedToday, dayName, homePlan, ist, monthName, notesFor, notesLine, payDue, peopleFor, rupeesText, type HomeAsk, type HomeFacts, type HomeMeal, type HomeSpend, type MealCard, type MealState, type SpendPayment, firstPlanDays } from "../lib/engines";
+import { cookConfirmed, cookNote, cookUnsure, swappedToday, dayName, homePlan, ist, monthName, notesFor, notesLine, payDue, peopleFor, rupeesText, type HomeAsk, type HomeFacts, type HomeMeal, type HomeSpend, type MealCard, type MealState, type SpendPayment, firstPlanDays } from "../lib/engines";
 import { DishLinks, FamilyNav, SettingsGear, capital, useRun } from "./common";
 import { useSession } from "../lib/session";
 import { useSuggestDays } from "../lib/suggest";
@@ -475,6 +475,32 @@ function NeedsYou({ f, asks, calm }: { f: HomeFacts; asks: HomeAsk[]; calm: { ti
             className="btn"
             onClick={() => {
               localStorage.setItem("sorted.seen.unsure", unsure.id);
+              setSheet(null);
+            }}
+          >
+            Got it
+          </button>
+        </>
+      ),
+    });
+  }
+  // Words from the cook that Sorted couldn't put on the list: kept for the day until someone here has read them.
+  const note = cookNote(f, new Date());
+  if (note && localStorage.getItem("sorted.seen.note") !== note.id) {
+    needs.unshift({
+      key: "note",
+      kicker: cook,
+      title: note.title,
+      sub: note.body ?? "Read what was said",
+      act: see("note"),
+      sheet: (
+        <>
+          <h3>{note.title}</h3>
+          <span className="small muted">{note.body}</span>
+          <button
+            className="btn"
+            onClick={() => {
+              localStorage.setItem("sorted.seen.note", note.id);
               setSheet(null);
             }}
           >

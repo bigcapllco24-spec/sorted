@@ -82,6 +82,7 @@ export interface WaWords {
   menuNotDecided: string;
   cookedThanks: string;
   /** Under "done cooking": she made a dish from another day. */
+  dishChanged: string;
   madeOtherButton: string;
   madeOtherAsk: string;
   madeOtherList: string;
@@ -179,6 +180,7 @@ const hinglish: WaWords = {
   ok: "theek hai ji.",
   menuNotDecided: "aaj ka menu abhi tay nahi hua.",
   cookedThanks: "bahut shukriya ji!",
+  dishChanged: "menu badal gaya hai ji. Ab yeh hai:",
   madeOtherButton: "Kuch aur banaya",
   madeOtherAsk: "koi baat nahi ji. Aaj kya bana? Neeche se chuniye.",
   madeOtherList: "Dish chuniye",
@@ -279,6 +281,7 @@ const en: WaWords = {
   ok: "okay.",
   menuNotDecided: "today's menu isn't decided yet.",
   cookedThanks: "thank you so much!",
+  dishChanged: "the menu has changed. It is now:",
   madeOtherButton: "Made something else",
   madeOtherAsk: "no problem. What did you make today? Please pick it below.",
   madeOtherList: "Pick the dish",

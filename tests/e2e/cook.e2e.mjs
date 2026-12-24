@@ -110,6 +110,22 @@ await shot("kitna-bana");
 await tap("Bhej do");
 await page.waitForURL(/\/cook$/);
 await page.getByText("✓ Ban gaya").first().waitFor();
+// She made tomorrow's dish instead: she says which, and the two days change places. Tapping the original puts them back.
+await page.getByText("Aloo gobi, Dal tadka, Roti").click();
+await tap("Kuch aur banaya");
+await see("Aaj kya bana? Chuniye.");
+await shot("kuch-aur-banaya");
+await page.getByRole("button", { name: /Matar paneer/ }).click();
+await page.getByText("Aaj kya bana? Chuniye.").waitFor({ state: "hidden" });
+await page.locator(".page .dish-name", { hasText: "Matar paneer" }).first().waitFor();
+ok(!(await page.locator(".page .dish-name").allInnerTexts()).includes("Aloo gobi"), "today's lunch now shows what she really made");
+await shot("swapped");
+await tap("Kuch aur banaya");
+await page.getByRole("button", { name: /Aloo gobi/ }).click();
+await page.getByText("Aaj kya bana? Chuniye.").waitFor({ state: "hidden" });
+await page.locator(".page .dish-name", { hasText: "Aloo gobi" }).first().waitFor();
+await page.goBack();
+await page.waitForURL(/\/cook$/);
 
 // Kal: tomorrow for every home, and the check.
 await page.getByRole("link", { name: "Kal", exact: true }).click();

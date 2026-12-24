@@ -211,15 +211,29 @@ export function cookConfirmed(m: Pick<MealRow, "dishes">): boolean {
 }
 
 /**
- * The cook said today that the dishes weren't clear, and hasn't confirmed any meal since.
+ * The cook said today that a dish wasn't clear, and hasn't said yes to that dish since.
  * Stays on Home for the day, so it is seen by whoever opens the app later.
  */
 export function cookUnsure(f: HomeFacts, now: Date): HomeEvent | null {
   const today = ist(now).date;
-  const e = (f.events ?? []).filter((x) => x.kind === "cook_unsure" && ist(new Date(x.created_at)).date === today).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-  if (!e) return null;
-  const since = Date.parse(e.created_at);
-  return f.meals.some((m) => m.dishes.some((d) => d.confirmed_at && Date.parse(d.confirmed_at) > since)) ? null : e;
+  const mark = " wasn't sure about ";
+  return (
+    (f.events ?? [])
+      .filter((x) => x.kind === "cook_unsure" && ist(new Date(x.created_at)).date === today)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      // It stays until that very dish gets the cook's yes; a yes to another dish doesn't clear it.
+      .find((e) => {
+        const dish = e.title.includes(mark) ? e.title.slice(e.title.indexOf(mark) + mark.length) : null;
+        const since = Date.parse(e.created_at);
+        return !f.meals.some((m) => m.dishes.some((d) => (dish === null || d.name === dish) && d.confirmed_at && Date.parse(d.confirmed_at) > since));
+      }) ?? null
+  );
+}
+
+/** Words from the cook that Sorted couldn't turn into list items, today: kept on Home so they are read, not just flashed. */
+export function cookNote(f: HomeFacts, now: Date): HomeEvent | null {
+  const today = ist(now).date;
+  return (f.events ?? []).filter((x) => x.kind === "cook_note" && ist(new Date(x.created_at)).date === today).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
 }
 
 /** The cook made another day's food today: the latest such update, kept on Home and Week for the day. */

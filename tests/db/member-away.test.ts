@@ -66,20 +66,28 @@ describe("away for a few days", () => {
     expect(await outs(rid)).toEqual([]);
   });
 
-  it("someone already out for one meal is not counted twice, and marking again replaces the trip it overlaps", async () => {
+  it("someone already out for one meal is not counted twice, and an overlapping trip joins: the earlier first day, the new back day", async () => {
     await as(db, rahul, "select public.set_member_out($1, private.today_ist() + 5, 'dinner', $2, true)", [sharma, rid]);
     await away(rahul, rid, 5, 7);
     expect(await people(5, "dinner")).toBe(3);
-    // Marked again with other dates: the new dates win, so a trip can be shortened as well as moved.
+    // A later trip that overlaps makes it longer; the days already marked stay.
     await away(priya, rid, 6, 9);
     let t = await trips(rid);
     expect(t).toHaveLength(1);
-    expect([t[0]!.from, t[0]!.back]).toEqual([await day(6), await day(9)]);
-    expect(await outs(rid)).toEqual(["6d", "6l", "7d", "7l", "8d", "8l"]);
+    expect([t[0]!.from, t[0]!.back]).toEqual([await day(5), await day(9)]);
+    expect(await outs(rid)).toEqual(["5d", "5l", "6d", "6l", "7d", "7l", "8d", "8l"]);
+    // Marked again with an earlier back day: the trip is shortened.
     await away(priya, rid, 6, 7);
     t = await trips(rid);
-    expect([t[0]!.from, t[0]!.back]).toEqual([await day(6), await day(7)]);
-    expect(await outs(rid)).toEqual(["6d", "6l"]);
+    expect([t[0]!.from, t[0]!.back]).toEqual([await day(5), await day(7)]);
+    expect(await outs(rid)).toEqual(["5d", "5l", "6d", "6l"]);
+    // A trip that starts the day they are back only touches: both stay as they are.
+    await away(priya, rid, 7, 9);
+    t = await trips(rid);
+    expect(t.map((x) => [x.from, x.back])).toEqual([[await day(5), await day(7)], [await day(7), await day(9)]]);
+    expect(await outs(rid)).toEqual(["5d", "5l", "6d", "6l", "7d", "7l", "8d", "8l"]);
+    await end(priya, t[1]!.id);
+    expect(await outs(rid)).toEqual(["5d", "5l", "6d", "6l"]);
   });
 
   it("Back now, part way through: today and the rest come back, and the trip ends today", async () => {

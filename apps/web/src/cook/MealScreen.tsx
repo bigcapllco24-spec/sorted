@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorNote, Sheet, Top, useToast } from "../components/ui";
 import { useCatalog } from "../lib/data";
 import { supabase } from "../lib/supabase";
-import { ingredientsOf, isCookDay, isEverydaySide, videoLink, ist, mealsOfDay, normalizeName, type CookDish, type CookMealRow, type Ingredient, type Made, type Meal, type TapMissing } from "../lib/engines";
+import { ingredientsOf, isCookDay, isEverydaySide, laterMeals, videoLink, ist, mealsOfDay, normalizeName, type CookDish, type CookMealRow, type Ingredient, type Made, type Meal, type TapMissing } from "../lib/engines";
 import { asHome, cookTap, markSeen, useCookFacts, useRefreshCook } from "./data";
 import { ItemTile, SuppliesLine, itemKey, type ItemState } from "./parts";
 import { toCheck } from "./Kal";
@@ -20,7 +20,7 @@ export function MealScreen() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"made" | "ran_out" | null>(null);
+  const [sheet, setSheet] = useState<"made" | "ran_out" | "other" | null>(null);
   const f = q.data;
   const h = f?.homes.find((x) => x.household.id === homeId);
   const now = new Date();
@@ -87,7 +87,7 @@ export function MealScreen() {
               dish={d}
               busy={busy}
               canConfirm={!meal.cooked_at && !isEverydaySide(d.name)}
-              onAnswer={(ok) => run({ type: "dish", household_id: h.household.id, date, meal: meal.meal, position: d.position, ok }, w.t(ok ? "dish_confirmed" : "dish_told"))}
+              onAnswer={(ok) => run({ type: "dish", household_id: h.household.id, date, meal: meal.meal, position: d.position, name: d.name, ok }, w.t(ok ? "dish_confirmed" : "dish_told"))}
             />
           ))}
           {meal.keep_food ? <div className="note">{w.t("keep_food", { n: meal.keep_food })}</div> : null}
@@ -111,6 +111,12 @@ export function MealScreen() {
           <button className="btn secondary" disabled={busy} onClick={() => setSheet("ran_out")}>
             {w.t("ran_out")}
           </button>
+          {/* She cooked another day's dish: she says which, the two days change places and the family is told. */}
+          {meal.cooked_at && (
+            <button className="btn ghost" disabled={busy} onClick={() => setSheet("other")}>
+              {w.t("made_other")}
+            </button>
+          )}
         </div>
       )}
       {decided && !isToday && toCheck([meal]).length > 0 && (
@@ -131,6 +137,29 @@ export function MealScreen() {
             run({ type: "cooked", household_id: h.household.id, meal: meal.meal as Meal, made: made.map((m, i) => ({ meal: meal.meal as Meal, position: meal.dishes[i]!.position, made: m })) }, w.t("thanks")).then(() => nav("/cook"))
           }
         />
+      )}
+      {sheet === "other" && (
+        <Sheet onClose={() => setSheet(null)}>
+          <h2>{w.t("made_other_ask")}</h2>
+          {(laterMeals(asHome(h, f.now), now) as CookMealRow[]).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="card left"
+              disabled={busy}
+              onClick={() => run({ type: "swap", household_id: h.household.id, meal: meal.meal as Meal, other_id: m.id! }, w.t("family_told"))}
+            >
+              <span className="small muted">
+                {w.dayName(m.date)} · {w.meal(m.meal)}
+              </span>
+              <div className="dish-name">{w.list(m.dishes.map(w.dish))}</div>
+            </button>
+          ))}
+          <ErrorNote error={error} />
+          <button className="btn secondary" disabled={busy} onClick={() => run({ type: "swap", household_id: h.household.id, meal: meal.meal as Meal, other_id: null }, w.t("family_told"))}>
+            {w.t("made_other_none")}
+          </button>
+        </Sheet>
       )}
       {sheet === "ran_out" && (
         <RanOutSheet
