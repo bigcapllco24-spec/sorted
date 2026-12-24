@@ -404,7 +404,9 @@ function NeedsYou({ f, asks, calm }: { f: HomeFacts; asks: HomeAsk[]; calm: { ti
     const kicker = a.kind === "cooked" ? "Today" : `For ${a.when}`;
     if (a.kind === "cooked") {
       const say = async (cooked: boolean) => {
-        if (await run("say_cooked", { p_household: householdId, p_date: a.date, p_meal: a.meal, p_cooked: cooked })) setSaid({ date: a.date, meal: a.meal ?? "meal", cooked });
+        // The answer shows at once, so nothing else flashes in the bar while it is being saved.
+        setSaid({ date: a.date, meal: a.meal ?? "meal", cooked });
+        if (!(await run("say_cooked", { p_household: householdId, p_date: a.date, p_meal: a.meal, p_cooked: cooked }))) setSaid(null);
       };
       needs.push({
         key: `cooked-${a.meal}`,
