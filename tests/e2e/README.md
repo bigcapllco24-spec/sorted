@@ -55,3 +55,12 @@ node tests/e2e/week.e2e.mjs
 ```
 
 Screenshots are saved in `build/e2e-shots/week/`.
+
+## Where the app opens
+
+`open-on-home.e2e.mjs` checks that the app opens on Today after setup and after signing back in, wherever
+the person was when they signed out, and that a reload never moves them to another page.
+
+```
+node tests/e2e/open-on-home.e2e.mjs
+```
