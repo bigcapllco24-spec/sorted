@@ -123,7 +123,7 @@ describe("the cook's visit on WhatsApp", () => {
     expect(r[1]).toMatch(/^Namaste ji! \*Sharma ghar\*\n\n\*Aaj lunch\* \(4 log\):\nAloo gobi: 1 gobi, 2 aloo, 1 tamatar, dhaniya, adrak, hari mirch\n\n\*Aaj dinner\* \(4 log\):\nNani's kadhi: dahi, besan, kadhi patta\n\n\*Kal lunch ke liye\* \(\w+, 4 log\):\nMatar paneer: 250 g paneer, 250 g matar, 2 pyaz, 3 tamatar, dhaniya, ginger garlic paste\nRoti: 12\n/);
     expect(r[1]).toContain("*Kal dinner* abhi tay nahi hua.");
     expect(r[1]).toMatch(/Aaj aur kal ka sab saamaan ghar mein hai\?$/);
-    expect(outbox.at(-1)!.buttons).toEqual(["Haan ji", "Kuch kam hai"]);
+    expect(outbox.at(-1)!.buttons).toEqual(["Haan ji", "Kuch kam hai", "Samajh nahi aaya"]);
     const f = await facts();
     expect(f.meals.filter((m) => m.date === today).every((m) => m.with_cook_at)).toBe(true);
     expect(f.meals.find((m) => m.date === tomorrow)!.check_sent_at).not.toBeNull();
@@ -163,7 +163,7 @@ describe("the cook's visit on WhatsApp", () => {
     const before = outbox.length;
     await sweep(deps);
     expect(outbox.slice(before).map((o) => o.body)[0]).toMatch(/^\*Sharma ghar\*\n\n\*Kal dinner ke liye\* \(\w+, 4 log\):\nRajma: 1 cup rajma[^\n]*\n\nKya sab saamaan ghar mein hai\?$/);
-    expect(await cookSays("Haan ji")).toEqual(["*Sharma ghar*: bahut accha, shukriya ji!"]);
+    expect(await cookSays("Haan ji")).toEqual(["*Sharma ghar*: bahut accha, shukriya ji!\n\nYeh banega:\n*KAL DINNER*: Rajma"]);
     const f = await facts();
     expect(f.meals.find((m) => m.date === tomorrow && m.meal === "dinner")!.checked_at).not.toBeNull();
     // and nothing more is sent on the next sweep

@@ -112,6 +112,7 @@ export type CookIntent =
   | { kind: "started" }
   | { kind: "cooked" }
   | { kind: "ran_out" }
+  | { kind: "not_clear" } // she doesn't know which dish is meant
   | { kind: "leave"; when: "today" | "tomorrow" }
   | { kind: "menu" }
   | { kind: "login" }
@@ -137,6 +138,7 @@ const SOMETHING_MISSING = new Set(["kuch kam hai", "kuch kam", "kuch nahi hai", 
 const STARTED = new Set(["shuru", "shuru kar rahi hoon", "shuru kar raha hoon", "shuru kar diya", "start", "started", "शुरू"]);
 const COOKED = new Set(["ho gaya", "ho gya", "hogaya", "ban gaya", "khana ban gaya", "done", "finished", "हो गया", "बन गया"]);
 const RAN_OUT = new Set(["kuch khatam", "kuch khatam hai", "kuch khatam ho gaya", "कुछ ख़त्म", "कुछ खत्म"]);
+const NOT_CLEAR = new Set(["samajh nahi aaya", "samajh nahi aya", "samajh nahin aaya", "samajh nahi", "samjha nahi", "samjhi nahi", "nahi samjha", "nahi samjhi", "kaunsa dish", "kaun sa dish", "yeh kya hai", "ye kya hai", "not clear", "not sure", "which dish", "explain", "समझ नहीं आया"]);
 const MENU = new Set(["menu", "aaj ka menu", "aaj kya banana hai", "kya banana hai", "hi", "hello", "hii", "hey", "namaste", "namaskar", "help", "madad", "मेनू", "नमस्ते", "?"]);
 
 // A thank-you or an "okay" that answers nothing: she gets a short thanks back, never the menu again.
@@ -156,6 +158,7 @@ export function parseCook(text: string): CookIntent {
   if (STARTED.has(t)) return { kind: "started" };
   if (COOKED.has(t)) return { kind: "cooked" };
   if (RAN_OUT.has(t)) return { kind: "ran_out" };
+  if (NOT_CLEAR.has(t)) return { kind: "not_clear" };
   if (/(^| )(chhutti|chutti|chhuti|छुट्टी|leave|holiday)( |$)/.test(t) || /nahi aa(u|oo)ng[ia]|nahi aa paung[ia]|day off|not coming|won'?t (be )?coming|won'?t come|can'?t come|cannot come/.test(t)) {
     return { kind: "leave", when: /(^| )(kal|कल|tomorrow)( |$)/.test(t) ? "tomorrow" : "today" };
   }
@@ -371,8 +374,56 @@ export function checkMessage(f: HomeFacts, now: Date, opts: { onlyIfPicked?: boo
   };
 }
 
+/** Where she can watch a dish being made. Built from the dish's name only. */
+export const videoLink = (dish: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${dish} recipe`)}`;
+
+/** The meals a check is about, today's first, each with the title she saw ("Aaj lunch", "Kal lunch"). */
+function checkMeals(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null }, now: Date): { title: string; meal: MealRow }[] {
+  const w = W(f);
+  const today = ist(now).date;
+  const out: { title: string; meal: MealRow }[] = [];
+  if (q.today) for (const m of mealsOfDay(f, q.today.date).filter((m) => q.today!.meal_ids.includes(m.id) && m.dishes.length)) out.push({ title: w.today(m.meal), meal: m });
+  if (q.date) for (const m of mealsOfDay(f, q.date).filter((m) => q.meal_ids.includes(m.id) && m.dishes.length)) out.push({ title: w.nextTitle(q.date, today, m.meal).plain, meal: m });
+  return out;
+}
+
+/** "*AAJ LUNCH*: chicken frankie, raita": the day in capitals in front, so today's and tomorrow's are never mixed up. */
+function namedLines(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null }, now: Date): string[] {
+  return checkMeals(f, q, now).map(({ title, meal }) => `*${title.toUpperCase()}*: ${listHindi(meal.dishes.map((d) => d.name), W(f).and)}`);
+}
+
+/** She tapped "Samajh nahi aaya": every dish again, one at a time, day in front, with a video. The family is told once. */
+function explainCheck(f: HomeFacts, q: Extract<OpenQuestion, { type: "check" }>, now: Date, expiry: string): CookDecision {
+  const w = W(f);
+  const today = ist(now).date;
+  const meals = checkMeals(f, q, now);
+  const lines: string[] = [];
+  for (const { title, meal } of meals) {
+    lines.push("", `*${title.toUpperCase()}*`);
+    for (const d of meal.dishes) lines.push(`${d.name}. ${w.explainVideo}: ${videoLink(d.name)}`);
+  }
+  lines.push("", w.checkQuestion(!!q.today, q.date ? w.day(q.date, today) : null));
+  const days = listWords([q.today ? "today's" : "", q.date ? `${dayName(q.date)}'s` : ""].filter(Boolean));
+  return {
+    replies: [{ household_id: f.household.id, body: `${homeTag(f)}: ${w.explainIntro}\n${lines.join("\n")}`, buttons: w.checkButtonsShort }],
+    actions: [
+      {
+        type: "event",
+        household_id: f.household.id,
+        kind: "cook_unsure",
+        title: `${cookName(f)} wasn't sure about ${days} dishes`,
+        body: `Sorted sent each dish again by name, with its day and a recipe video: ${listWords(meals.flatMap((m) => m.meal.dishes.map((d) => d.name)))}. A quick call helps if it is still unclear.`,
+        dedupe: `cook_unsure:${today}:${q.meal_ids.join(",")}`,
+      },
+    ],
+    question: { ...q, expires_at: expiry },
+    household_id: f.household.id,
+    needs_ai: false,
+  };
+}
+
 /** Her answers to the check, as buttons. */
-export const CHECK_BUTTONS = ["Haan ji", "Kuch kam hai"];
+export const CHECK_BUTTONS = ["Haan ji", "Kuch kam hai", "Samajh nahi aaya"];
 
 /** The whole visit, in one message: a greeting, today's meal, then the next day's, and one question for both. */
 export function visitReply(f: HomeFacts, now: Date): Piece & { question: OpenQuestion | null } {
@@ -650,6 +701,7 @@ function decideForHomes(input: CookInput): CookDecision {
         if (open.type !== "confirm_missing" && checked && (intent.kind === "all_there" || (open.type === "check" && intent.kind === "yes"))) {
           return applyCheck(f, checked, [], now);
         }
+        if (open.type === "check" && intent.kind === "not_clear") return explainCheck(f, open, now, expiry);
         if (open.type === "check" && (intent.kind === "something_missing" || intent.kind === "no")) {
           const ask: OpenQuestion = { type: "what_missing", household_id: f.household.id, date: open.date, meal_ids: open.meal_ids, today: open.today ?? null, tries: 0, picked: [], expires_at: expiry };
           const list = pickList(f, ask, now);
@@ -1108,15 +1160,26 @@ function applyCheck(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[];
   }
   const names = (xs: Missing[]) => listWords(xs.map((m) => `${m.name}${m.status === "low" ? " (running low)" : ""}`));
   const body = !found.length
-    ? "Everything is at home."
+    ? `Everything is at home.${confirmedWords(f, q)}`
     : [
         forToday.length ? `Needed today: ${names(forToday)}.` : "",
         forNext.length && q.date ? `Needed for ${dayName(q.date)}: ${names(forNext)}.${by ? ` Buy by ${whenLabel(by)}.` : ""}` : "",
         "Approve it on Home and it goes into the Zepto cart.",
       ].filter(Boolean).join(" ");
   actions.push({ type: "event", household_id: f.household.id, kind: found.length ? "check_missing" : "check_ok", title: title ?? `${cook} checked ${listWords([q.today ? "today's" : "", q.date ? `${dayName(q.date)}'s` : ""].filter(Boolean))} food`, body, dedupe: null });
-  const reply = found.length ? addedLine(f, found) : `${homeTag(f)}: ${W(f).allGood}`;
+  const named = namedLines(f, q, now);
+  const reply = found.length ? addedLine(f, found) : `${homeTag(f)}: ${W(f).allGood}${named.length ? `\n\n${W(f).confirmedIntro}\n${named.join("\n")}` : ""}`;
   return { replies: [{ household_id: f.household.id, body: reply }], actions, question: null, household_id: f.household.id, needs_ai: false };
+}
+
+/** " Confirmed by name: today's lunch, Chicken frankie; Friday's lunch, Aloo paratha." For the family, so a mix-up shows before it is cooked. */
+function confirmedWords(f: HomeFacts, q: { date: IsoDate | null; meal_ids: string[]; today?: TodayCheck | null }): string {
+  const part = (day: string, ms: MealRow[]) => ms.filter((m) => m.dishes.length).map((m) => `${day} ${m.meal}, ${listWords(m.dishes.map((d) => d.name))}`);
+  const parts = [
+    ...(q.today ? part("today's", mealsOfDay(f, q.today.date).filter((m) => q.today!.meal_ids.includes(m.id))) : []),
+    ...(q.date ? part(`${dayName(q.date)}'s`, mealsOfDay(f, q.date).filter((m) => q.meal_ids.includes(m.id))) : []),
+  ];
+  return parts.length ? ` Confirmed by name: ${parts.join("; ")}.` : "";
 }
 
 /** When the check's things are needed: the visit that cooks them (the evening visit for dinner). */

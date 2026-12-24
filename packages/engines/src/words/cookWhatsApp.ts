@@ -25,6 +25,13 @@ export interface WaWords {
   or: string;
   yesNo: string[];
   checkButtons: string[];
+  /** After the dishes were explained: the same question, without "not clear". */
+  checkButtonsShort: string[];
+  /** She said the menu is not clear: each dish again by name, day in front, with a video. */
+  explainIntro: string;
+  explainVideo: string;
+  /** "Yeh banega:" before the dishes she just said yes to, each with its day. */
+  confirmedIntro: string;
   hello: string;
   notLinked: string;
   loginLink(homes: string, slot: string): string;
@@ -97,7 +104,11 @@ const hinglish: WaWords = {
   and: "aur",
   or: "ya",
   yesNo: ["Haan ji", "Nahi"],
-  checkButtons: ["Haan ji", "Kuch kam hai"],
+  checkButtons: ["Haan ji", "Kuch kam hai", "Samajh nahi aaya"],
+  checkButtonsShort: ["Haan ji", "Kuch kam hai"],
+  explainIntro: "koi baat nahi ji. Ek ek karke dekhiye, din ke saath:",
+  explainVideo: "Video",
+  confirmedIntro: "Yeh banega:",
   hello: "Namaste ji!",
   notLinked: "Namaste ji! Yeh number abhi kisi ghar se juda nahi hai. Ghar walon se kahiye ki Sorted app mein aapka number jod dein.",
   loginLink: (homes, slot) => `${homes} ke liye Sorted app ka link:\n${slot}\n15 minute tak chalega, sirf ek baar. Yeh link kisi aur ko mat bhejiye.`,
@@ -179,7 +190,11 @@ const en: WaWords = {
   and: "and",
   or: "or",
   yesNo: ["Yes", "No"],
-  checkButtons: ["Yes, all there", "Something's missing"],
+  checkButtons: ["Yes, all there", "Something's missing", "Not clear"],
+  checkButtonsShort: ["Yes, all there", "Something's missing"],
+  explainIntro: "no problem. Here is each dish again, with its day:",
+  explainVideo: "Video",
+  confirmedIntro: "This is what gets made:",
   hello: "Namaste!",
   notLinked: "Namaste! This number isn't linked to a home yet. Please ask the family to add your number in the Sorted app.",
   loginLink: (homes, slot) => `Your Sorted app link for ${homes}:\n${slot}\nIt works for 15 minutes, once only. Please don't send this link to anyone else.`,
