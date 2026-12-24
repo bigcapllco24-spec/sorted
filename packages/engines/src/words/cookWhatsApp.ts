@@ -72,6 +72,15 @@ export interface WaWords {
   ok: string;
   menuNotDecided: string;
   cookedThanks: string;
+  /** Under "done cooking": she made a dish from another day. */
+  madeOtherButton: string;
+  madeOtherAsk: string;
+  madeOtherList: string;
+  madeOtherNone: string;
+  /** She made a later day's dish today: the two days are swapped, and she is told what that day is now. */
+  swapped(madeToday: string, laterTitle: string, laterDishes: string): string;
+  madeOtherTold: string;
+  madeOtherNothing: string;
   added(things: string): string;
   allGood: string;
   notToday(meal: string): string;
@@ -153,6 +162,13 @@ const hinglish: WaWords = {
   ok: "theek hai ji.",
   menuNotDecided: "aaj ka menu abhi tay nahi hua.",
   cookedThanks: "bahut shukriya ji!",
+  madeOtherButton: "Kuch aur banaya",
+  madeOtherAsk: "koi baat nahi ji. Aaj kya bana? Neeche se chuniye.",
+  madeOtherList: "Dish chuniye",
+  madeOtherNone: "Inme se nahi",
+  swapped: (made, title, dishes) => `theek hai ji, likh liya: aaj ${made} bana. Ab *${title.toUpperCase()}*: ${dishes}.`,
+  madeOtherTold: "theek hai ji, ghar walon ko bata diya hai. Kya bana, likh kar ya bol kar bata dijiye.",
+  madeOtherNothing: "theek hai ji. Kya bana, likh kar ya bol kar bata dijiye, ghar walon ko bata denge.",
   added: (things) => `${things} ghar walon ko bhej diya. Woh dekh kar mangwa lenge, shukriya ji!`,
   allGood: "bahut accha, shukriya ji!",
   notToday: (meal) => `*Aaj ${lowerMeal(meal)}*: aaj nahi banana hai.`,
@@ -239,6 +255,13 @@ const en: WaWords = {
   ok: "okay.",
   menuNotDecided: "today's menu isn't decided yet.",
   cookedThanks: "thank you so much!",
+  madeOtherButton: "Made something else",
+  madeOtherAsk: "no problem. What did you make today? Please pick it below.",
+  madeOtherList: "Pick the dish",
+  madeOtherNone: "None of these",
+  swapped: (made, title, dishes) => `okay, noted: ${made} was made today. Now *${title.toUpperCase()}*: ${dishes}.`,
+  madeOtherTold: "okay, the family has been told. Please type or say what was made.",
+  madeOtherNothing: "okay. Please type or say what was made, and the family will be told.",
   added: (things) => `I've sent ${things} to the family. They'll check and order it, thank you!`,
   allGood: "very good, thank you!",
   notToday: (meal) => `*Today's ${lowerMeal(meal)}*: no cooking today.`,

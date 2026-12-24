@@ -259,6 +259,32 @@ describe("cooking", () => {
     expect(h.actions[0]).toMatchObject({ type: "cooked" });
   });
 
+  it("'Kuch aur banaya' lists the coming days' meals; her tap swaps the two days, tells her the new day, and tells the family", () => {
+    const base = sharma(week());
+    const todayLunch = base.meals.find((m) => m.date === D(16) && m.meal === "lunch")!;
+    const f = { ...base, meals: base.meals.map((m) => (m.id === todayLunch.id ? { ...m, started_at: at(16, "10:40").toISOString(), cooked_at: at(16, "11:40").toISOString() } : m)) };
+    // The button comes with "done cooking", only when a later meal could have been made instead.
+    expect(say("Ho gaya", base, at(16, "11:40")).replies[0]!.buttons).toEqual(["Kuch aur banaya"]);
+    const ask = say("Kuch aur banaya", f, at(16, "11:41"));
+    expect(ask.replies[0]!.body).toBe("*Sharma ghar*: koi baat nahi ji. Aaj kya bana? Neeche se chuniye.");
+    const rows = ask.replies[0]!.list!.sections[0]!.rows;
+    expect(rows[0]).toMatchObject({ title: "Kal lunch" });
+    expect(rows[0]!.description).toBeTruthy();
+    expect(rows.at(-1)).toEqual({ id: "sorted:swap:none", title: "Inme se nahi" });
+    expect(ask.actions).toEqual([]);
+    const next = f.meals.find((m) => m.date === D(17) && m.meal === "lunch")!;
+    const d = say(rows[0]!.id, f, at(16, "11:42"));
+    expect(d.actions[0]).toEqual({ type: "swap", household_id: "H1", today_id: todayLunch.id, other_id: next.id });
+    expect(d.actions[1]).toMatchObject({ type: "event", kind: "meals_swapped", title: "Rekha made Thursday's lunch today" });
+    expect(d.replies[0]!.body).toMatch(/^\*Sharma ghar\*: theek hai ji, likh liya: aaj .+ bana\. Ab \*KAL LUNCH\*: .+\.$/);
+    // "None of these": nothing is swapped, the family is told, and she is asked what it was.
+    const none = say("sorted:swap:none", f, at(16, "11:42"));
+    expect(none.actions).toHaveLength(1);
+    expect(none.actions[0]).toMatchObject({ type: "event", kind: "made_other" });
+    // A row from an old list, after that meal was cooked or changed: nothing is swapped.
+    expect(say("sorted:swap:gone", f, at(16, "11:42")).actions).toEqual([]);
+  });
+
   it("'Kuch khatam' during the day is read back, then goes on today's list", () => {
     const f = sharma(week());
     const ask = say("Kuch khatam", f, at(16, "11:00"));
