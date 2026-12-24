@@ -198,9 +198,16 @@ export function homePlan(f: HomeFacts, now: Date, firstDays: IsoDate[] = []): Ho
 
 // ---------- What the cook said about the dishes ----------
 
-/** The cook said yes to this meal's dishes by name, and nobody has changed them since. */
-export function cookConfirmed(m: Pick<MealRow, "checked_at" | "checked_by" | "picked_at" | "dishes">): boolean {
-  return m.checked_by === "cook" && !!m.checked_at && m.dishes.length > 0 && (!m.picked_at || Date.parse(m.checked_at) >= Date.parse(m.picked_at));
+/** Sides every cook knows (roti, rice, salad): never asked about one by one. */
+export const isEverydaySide = (name: string) => /^(roti|chapati|phulka|plain paratha|rice|steamed rice|plain rice|chawal|salad|kachumber|raita|boondi raita|curd|dahi|papad|achar|pickle)$/i.test(name.trim());
+
+/** The dishes of a meal the cook is asked about by name. */
+export const dishesToConfirm = <D extends { name: string }>(dishes: D[]): D[] => dishes.filter((d) => !isEverydaySide(d.name));
+
+/** The cook said yes to every dish of this meal by name, and none has changed since. */
+export function cookConfirmed(m: Pick<MealRow, "dishes">): boolean {
+  const ask = dishesToConfirm(m.dishes);
+  return ask.length > 0 && ask.every((d) => !!d.confirmed_at);
 }
 
 /**
@@ -212,5 +219,11 @@ export function cookUnsure(f: HomeFacts, now: Date): HomeEvent | null {
   const e = (f.events ?? []).filter((x) => x.kind === "cook_unsure" && ist(new Date(x.created_at)).date === today).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
   if (!e) return null;
   const since = Date.parse(e.created_at);
-  return f.meals.some((m) => m.checked_by === "cook" && m.checked_at && Date.parse(m.checked_at) > since) ? null : e;
+  return f.meals.some((m) => m.dishes.some((d) => d.confirmed_at && Date.parse(d.confirmed_at) > since)) ? null : e;
+}
+
+/** The cook made another day's food today: the latest such update, kept on Home and Week for the day. */
+export function swappedToday(f: HomeFacts, now: Date): HomeEvent | null {
+  const today = ist(now).date;
+  return (f.events ?? []).filter((x) => x.kind === "meals_swapped" && ist(new Date(x.created_at)).date === today).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
 }

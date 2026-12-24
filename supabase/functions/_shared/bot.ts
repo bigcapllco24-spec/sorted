@@ -223,6 +223,9 @@ export async function carryOut(deps: Pick<BotDeps, "rpc" | "appUrl">, cookId: st
       case "swap":
         await deps.rpc("bot_swap_meals", { p_household: a.household_id, p_today: a.today_id, p_other: a.other_id });
         break;
+      case "dish_confirmed":
+        await deps.rpc("bot_dish_confirmed", { p_household: a.household_id, p_meal: a.meal_id, p_position: a.position, p_confirmed: true });
+        break;
       case "login_link":
         if (cookId) login_url = loginUrl(deps.appUrl, await deps.rpc<string>("bot_login_link", { p_cook: cookId }));
         break;

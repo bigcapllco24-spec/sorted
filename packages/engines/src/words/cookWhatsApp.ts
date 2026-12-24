@@ -32,6 +32,15 @@ export interface WaWords {
   explainVideo: string;
   /** "Yeh banega:" before the dishes she just said yes to, each with its day. */
   confirmedIntro: string;
+  /** One dish at a time, by name, the day in capitals in front. */
+  dishAsk(title: string, dish: string): string;
+  dishButtons: string[];
+  /** What the dish is, from what goes in it. */
+  madeWith(things: string): string;
+  dishExplain: string;
+  /** Still not clear after the description: the family is told, and the next dish is asked. */
+  dishFamilyWillTell: string;
+  dishesDone: string;
   hello: string;
   notLinked: string;
   loginLink(homes: string, slot: string): string;
@@ -77,6 +86,8 @@ export interface WaWords {
   madeOtherAsk: string;
   madeOtherList: string;
   madeOtherNone: string;
+  /** A section of the list: "Aaj lunch ki jagah". */
+  insteadOf(todayMeal: string): string;
   /** She made a later day's dish today: the two days are swapped, and she is told what that day is now. */
   swapped(madeToday: string, laterTitle: string, laterDishes: string): string;
   madeOtherTold: string;
@@ -113,11 +124,17 @@ const hinglish: WaWords = {
   and: "aur",
   or: "ya",
   yesNo: ["Haan ji", "Nahi"],
-  checkButtons: ["Haan ji", "Kuch kam hai", "Samajh nahi aaya"],
+  checkButtons: ["Haan ji", "Kuch kam hai"],
   checkButtonsShort: ["Haan ji", "Kuch kam hai"],
   explainIntro: "koi baat nahi ji. Ek ek karke dekhiye, din ke saath:",
   explainVideo: "Video",
   confirmedIntro: "Yeh banega:",
+  dishAsk: (title, dish) => `*${title}*: ${dish}. Theek hai ji?`,
+  dishButtons: ["Theek hai", "Samajh nahi aaya"],
+  madeWith: (things) => `Isme ${things} lagta hai.`,
+  dishExplain: "koi baat nahi ji.",
+  dishFamilyWillTell: "koi baat nahi ji, ghar wale aapko bata denge.",
+  dishesDone: "sab pakka. Bahut shukriya ji!",
   hello: "Namaste ji!",
   notLinked: "Namaste ji! Yeh number abhi kisi ghar se juda nahi hai. Ghar walon se kahiye ki Sorted app mein aapka number jod dein.",
   loginLink: (homes, slot) => `${homes} ke liye Sorted app ka link:\n${slot}\n15 minute tak chalega, sirf ek baar. Yeh link kisi aur ko mat bhejiye.`,
@@ -166,6 +183,7 @@ const hinglish: WaWords = {
   madeOtherAsk: "koi baat nahi ji. Aaj kya bana? Neeche se chuniye.",
   madeOtherList: "Dish chuniye",
   madeOtherNone: "Inme se nahi",
+  insteadOf: (t) => `${t} ki jagah`,
   swapped: (made, title, dishes) => `theek hai ji, likh liya: aaj ${made} bana. Ab *${title.toUpperCase()}*: ${dishes}.`,
   madeOtherTold: "theek hai ji, ghar walon ko bata diya hai. Kya bana, likh kar ya bol kar bata dijiye.",
   madeOtherNothing: "theek hai ji. Kya bana, likh kar ya bol kar bata dijiye, ghar walon ko bata denge.",
@@ -206,11 +224,17 @@ const en: WaWords = {
   and: "and",
   or: "or",
   yesNo: ["Yes", "No"],
-  checkButtons: ["Yes, all there", "Something's missing", "Not clear"],
+  checkButtons: ["Yes, all there", "Something's missing"],
   checkButtonsShort: ["Yes, all there", "Something's missing"],
   explainIntro: "no problem. Here is each dish again, with its day:",
   explainVideo: "Video",
   confirmedIntro: "This is what gets made:",
+  dishAsk: (title, dish) => `*${title}*: ${dish}. Is that clear?`,
+  dishButtons: ["Yes, clear", "Not clear"],
+  madeWith: (things) => `It is made with ${things}.`,
+  dishExplain: "no problem.",
+  dishFamilyWillTell: "no problem, the family will explain it to you.",
+  dishesDone: "all confirmed. Thank you so much!",
   hello: "Namaste!",
   notLinked: "Namaste! This number isn't linked to a home yet. Please ask the family to add your number in the Sorted app.",
   loginLink: (homes, slot) => `Your Sorted app link for ${homes}:\n${slot}\nIt works for 15 minutes, once only. Please don't send this link to anyone else.`,
@@ -259,6 +283,7 @@ const en: WaWords = {
   madeOtherAsk: "no problem. What did you make today? Please pick it below.",
   madeOtherList: "Pick the dish",
   madeOtherNone: "None of these",
+  insteadOf: (t) => `Instead of ${t.toLowerCase()}`,
   swapped: (made, title, dishes) => `okay, noted: ${made} was made today. Now *${title.toUpperCase()}*: ${dishes}.`,
   madeOtherTold: "okay, the family has been told. Please type or say what was made.",
   madeOtherNothing: "okay. Please type or say what was made, and the family will be told.",

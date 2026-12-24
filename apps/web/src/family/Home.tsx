@@ -15,7 +15,7 @@ import { ChangeAsks } from "./ApproveFood";
 import { Chip, ErrorNote, Sheet, useToast } from "../components/ui";
 import { Plate, Plates } from "../components/Plate";
 import { rpc, useFacts, usePeople } from "../lib/data";
-import { cookConfirmed, cookUnsure, dayName, homePlan, ist, monthName, notesFor, notesLine, payDue, peopleFor, rupeesText, type HomeAsk, type HomeFacts, type HomeMeal, type HomeSpend, type MealCard, type MealState, type SpendPayment, firstPlanDays } from "../lib/engines";
+import { cookConfirmed, cookUnsure, swappedToday, dayName, homePlan, ist, monthName, notesFor, notesLine, payDue, peopleFor, rupeesText, type HomeAsk, type HomeFacts, type HomeMeal, type HomeSpend, type MealCard, type MealState, type SpendPayment, firstPlanDays } from "../lib/engines";
 import { DishLinks, FamilyNav, SettingsGear, capital, useRun } from "./common";
 import { useSession } from "../lib/session";
 import { useSuggestDays } from "../lib/suggest";
@@ -429,6 +429,35 @@ function NeedsYou({ f, asks, calm }: { f: HomeFacts; asks: HomeAsk[]; calm: { ti
     }
   }
   if (cookNeed && !cookPlaced) needs.push(cookNeed);
+  // The cook made another day's food today: what was made and what moved, kept for the day.
+  const swapped = swappedToday(f, new Date());
+  if (swapped && localStorage.getItem("sorted.seen.swapped") !== swapped.id) {
+    needs.unshift({
+      key: "swapped",
+      kicker: cook,
+      title: swapped.title,
+      sub: "The plan changed to match",
+      act: see("swapped"),
+      sheet: (
+        <>
+          <h3>{swapped.title}</h3>
+          <span className="small muted">{swapped.body}</span>
+          <Link className="btn secondary" to="/week" onClick={() => setSheet(null)}>
+            Open Week
+          </Link>
+          <button
+            className="btn"
+            onClick={() => {
+              localStorage.setItem("sorted.seen.swapped", swapped.id);
+              setSheet(null);
+            }}
+          >
+            Got it
+          </button>
+        </>
+      ),
+    });
+  }
   // The cook wasn't sure which dish was meant: stays for the day, until they confirm or someone here has seen it.
   const unsure = cookUnsure(f, new Date());
   if (unsure && localStorage.getItem("sorted.seen.unsure") !== unsure.id) {

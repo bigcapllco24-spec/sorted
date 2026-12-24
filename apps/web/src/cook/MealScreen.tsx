@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorNote, Sheet, Top, useToast } from "../components/ui";
 import { useCatalog } from "../lib/data";
 import { supabase } from "../lib/supabase";
-import { ingredientsOf, isCookDay, ist, mealsOfDay, normalizeName, type CookDish, type CookMealRow, type Ingredient, type Made, type Meal, type TapMissing } from "../lib/engines";
+import { ingredientsOf, isCookDay, isEverydaySide, videoLink, ist, mealsOfDay, normalizeName, type CookDish, type CookMealRow, type Ingredient, type Made, type Meal, type TapMissing } from "../lib/engines";
 import { asHome, cookTap, markSeen, useCookFacts, useRefreshCook } from "./data";
 import { ItemTile, SuppliesLine, itemKey, type ItemState } from "./parts";
 import { toCheck } from "./Kal";
@@ -82,7 +82,13 @@ export function MealScreen() {
       ) : (
         <>
           {meal.dishes.map((d) => (
-            <DishCard key={d.position} dish={d} />
+            <DishCard
+              key={d.position}
+              dish={d}
+              busy={busy}
+              canConfirm={!meal.cooked_at && !isEverydaySide(d.name)}
+              onAnswer={(ok) => run({ type: "dish", household_id: h.household.id, date, meal: meal.meal, position: d.position, ok }, w.t(ok ? "dish_confirmed" : "dish_told"))}
+            />
           ))}
           {meal.keep_food ? <div className="note">{w.t("keep_food", { n: meal.keep_food })}</div> : null}
           <SuppliesLine meal={meal} />
@@ -151,9 +157,11 @@ function NotHere() {
 }
 
 /** A dish and what it needs. "Poora saaman dekho" adds the masalas and garnish from Sorted's recipe. */
-function DishCard({ dish }: { dish: CookDish }) {
+function DishCard({ dish, busy, canConfirm, onAnswer }: { dish: CookDish; busy: boolean; canConfirm: boolean; onAnswer: (ok: boolean) => void }) {
   const w = useWords();
   const [open, setOpen] = useState(false);
+  const [unsure, setUnsure] = useState(false);
+  const main = dish.ingredients.filter((i) => i.role !== "masala" && i.role !== "garnish").slice(0, 4);
   const full = useQuery({
     queryKey: ["cook-recipe", dish.dish_id],
     enabled: open && Boolean(dish.dish_id),
@@ -169,6 +177,38 @@ function DishCard({ dish }: { dish: CookDish }) {
   return (
     <div className="card">
       <div className="dish-name">{w.dish(dish)}</div>
+      {/* Each dish is confirmed by name, so two dishes with alike names are never mixed up. */}
+      {canConfirm && dish.confirmed_at && <div className="pill go">✓ {w.t("dish_confirmed")}</div>}
+      {canConfirm && !dish.confirmed_at && (
+        <>
+          {unsure && (
+            <div className="note">
+              {main.length > 0 && <span>{w.t("dish_made_with", { items: w.list(main.map(w.item)) })} </span>}
+              <a className="go-link" href={videoLink(dish.name)} target="_blank" rel="noreferrer">
+                {w.t("dish_video")} ›
+              </a>
+            </div>
+          )}
+          <div className="row">
+            <button type="button" className="btn sm" disabled={busy} onClick={() => onAnswer(true)}>
+              {w.t("dish_ok")}
+            </button>
+            {!unsure && (
+              <button
+                type="button"
+                className="btn sm secondary"
+                disabled={busy}
+                onClick={() => {
+                  setUnsure(true);
+                  onAnswer(false);
+                }}
+              >
+                {w.t("dish_not_clear")}
+              </button>
+            )}
+          </div>
+        </>
+      )}
       {(dish.left_out ?? []).length > 0 && <div className="line act">{w.t("leave_out", { items: w.list((dish.left_out ?? []).map(w.item)) })}</div>}
       {!open || !full.data ? (
         <>

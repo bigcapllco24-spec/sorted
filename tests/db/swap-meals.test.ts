@@ -65,6 +65,28 @@ describe("the cook made tomorrow's dish today", () => {
     ]);
   });
 
+  it("a second choice first puts back the first; choosing the original only undoes it", async () => {
+    await as(db, priya, `select public.plan_meal($1, private.today_ist() + 2, 'lunch', '[{"dish_id":"matar_paneer"}]')`, [home]);
+    const [t, later] = [await meal(0), await meal(2)];
+    await as(db, service, "select public.bot_swap_meals($1, $2, $3)", [home, t.id, later.id]);
+    expect([(await meal(0)).dishes, (await meal(1)).dishes, (await meal(2)).dishes]).toEqual([["matar_paneer"], ["aloo_gobi"], ["rajma"]]);
+    // Back to how the first test left it: tomorrow's aloo gobi was what she made.
+    const [now, tomorrow] = [await meal(0), await meal(1)];
+    await as(db, service, "select public.bot_swap_meals($1, $2, $3)", [home, now.id, tomorrow.id]);
+    expect([(await meal(0)).dishes, (await meal(1)).dishes, (await meal(2)).dishes]).toEqual([["aloo_gobi"], ["rajma"], ["matar_paneer"]]);
+    expect((await meal(0)).cooked_at).not.toBeNull();
+  });
+
+  it("the dish that moved to a later day is confirmed afresh, and facts say which dishes the cook confirmed", async () => {
+    const [t, n] = [await meal(0), await meal(1)];
+    await as(db, service, "select public.bot_dish_confirmed($1, $2, 0, true)", [home, n.id]);
+    const f = (await as(db, priya, "select public.home_facts($1) as f", [home]))[0].f;
+    expect(f.meals.find((m: any) => m.id === n.id).dishes[0].confirmed_at).not.toBeNull();
+    expect(f.meals.find((m: any) => m.id === t.id).dishes[0].confirmed_at).toBeNull();
+    expect(await refused(db, priya, "select public.bot_dish_confirmed($1, $2, 0, true)", [home, n.id])).toBeTruthy();
+    await as(db, service, "select public.bot_dish_confirmed($1, $2, null, false)", [home, n.id]);
+  });
+
   it("refuses a meal already cooked, another home's meal, and anyone but the server", async () => {
     const [t, n] = [await meal(0), await meal(1)];
     await db.query("update public.meals set cooked_at = now() where id = $1", [n.id]);

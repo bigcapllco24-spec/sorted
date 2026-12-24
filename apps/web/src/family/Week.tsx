@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFacts } from "../lib/data";
-import { addDays, dayLabel, isCookDay, ist, mealCard, mealsOfDay, needsApproval, planDays, shortDay, weekDays, weekStart, type HomeFacts } from "../lib/engines";
+import { addDays, cookUnsure, swappedToday, dayLabel, isCookDay, ist, mealCard, mealsOfDay, needsApproval, planDays, shortDay, weekDays, weekStart, type HomeFacts } from "../lib/engines";
 import { useSession } from "../lib/session";
 import { MealLine } from "./Home";
 import { FamilyNav, askWords, capital } from "./common";
@@ -124,6 +124,13 @@ export function Week() {
           )}
         </Sheet>
       )}
+      {/* What the cook said today that changed, or may change, the plan: kept here for the day. */}
+      {[swappedToday(f, now), cookUnsure(f, now)].filter((e) => e !== null).map((e) => (
+        <div className="card" key={e.id} role="status">
+          <strong>{e.title}</strong>
+          {e.body && <span className="small muted">{e.body}</span>}
+        </div>
+      ))}
       {(small && shownDay ? [shownDay] : days).map((d) => (
         <WeekDay key={d} f={f} date={d} today={today} onNotes={() => setNotesFor(d)} />
       ))}

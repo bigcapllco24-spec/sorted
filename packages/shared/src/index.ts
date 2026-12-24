@@ -80,6 +80,7 @@ export interface DishInMeal {
   name: string;
   ingredients: Ingredient[]; // main ingredients only: never salt, oil or everyday masalas
   made?: Made | null; // after cooking, she can say how much she made
+  confirmed_at?: IsoDateTime | null; // the cook said yes to this dish by name
   left_out?: Ingredient[]; // the home asked to leave these out: she is told "X nahi"
 }
 
@@ -100,6 +101,7 @@ export interface MealRow {
   date: IsoDate;
   meal: Meal;
   no_cooking: NoCooking | null;
+  swapped_with?: Uuid | null; // today only: the cook made this (a later day's food), and that meal row took its place
   dishes: DishInMeal[];
   picked_at: IsoDateTime | null; // last time the dishes changed
   picked_by: string | null; // username
@@ -452,7 +454,9 @@ export type CookTap =
   /** Her check of a cooking day. `picked` is each meal's picked_at as she saw it: a menu changed since is not checked. */
   | { type: "check"; household_id: Uuid; date: IsoDate; picked: Record<Uuid, IsoDateTime | null>; missing: TapMissing[] }
   | { type: "ran_out"; household_id: Uuid; missing: TapMissing[] }
-  | { type: "leave"; date: IsoDate; household_ids: Uuid[] };
+  | { type: "leave"; date: IsoDate; household_ids: Uuid[] }
+  /** One dish, by name: "Theek hai" (ok true), or "Samajh nahi aaya", which tells the family. */
+  | { type: "dish"; household_id: Uuid; date: IsoDate; meal: Meal; position: number; ok: boolean };
 
 export type TapError = "not_cook" | "not_your_home" | "bad_request" | "menu_changed" | "nothing_to_report" | "bad_date";
 export type TapResult = { ok: true; said: string[] } | { ok: false; error: TapError };

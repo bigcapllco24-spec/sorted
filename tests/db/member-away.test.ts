@@ -66,14 +66,20 @@ describe("away for a few days", () => {
     expect(await outs(rid)).toEqual([]);
   });
 
-  it("someone already out for one meal is not counted twice, and trips that overlap become one", async () => {
+  it("someone already out for one meal is not counted twice, and marking again replaces the trip it overlaps", async () => {
     await as(db, rahul, "select public.set_member_out($1, private.today_ist() + 5, 'dinner', $2, true)", [sharma, rid]);
     await away(rahul, rid, 5, 7);
     expect(await people(5, "dinner")).toBe(3);
+    // Marked again with other dates: the new dates win, so a trip can be shortened as well as moved.
     await away(priya, rid, 6, 9);
-    const t = await trips(rid);
+    let t = await trips(rid);
     expect(t).toHaveLength(1);
-    expect([t[0]!.from, t[0]!.back]).toEqual([await day(5), await day(9)]);
+    expect([t[0]!.from, t[0]!.back]).toEqual([await day(6), await day(9)]);
+    expect(await outs(rid)).toEqual(["6d", "6l", "7d", "7l", "8d", "8l"]);
+    await away(priya, rid, 6, 7);
+    t = await trips(rid);
+    expect([t[0]!.from, t[0]!.back]).toEqual([await day(6), await day(7)]);
+    expect(await outs(rid)).toEqual(["6d", "6l"]);
   });
 
   it("Back now, part way through: today and the rest come back, and the trip ends today", async () => {

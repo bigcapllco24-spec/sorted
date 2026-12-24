@@ -222,6 +222,21 @@ describe("her taps run the bot's own steps", () => {
     expect((await homeFacts(priya, sharma)).events[0]!.body).toBe("Everything is at home.");
   });
 
+  it("each dish is confirmed by name: Theek hai is kept on the dish, Samajh nahi aaya tells the family", async () => {
+    const lunch = async () => (await cookFacts())!.homes.find((h) => h.household.id === sharma)!.meals.find((m) => m.date === today && m.meal === "lunch")!;
+    expect((await lunch()).dishes[0]!.confirmed_at ?? null).toBeNull();
+    expect(await tap({ type: "dish", household_id: sharma, date: today, meal: "lunch", position: 0, ok: true })).toEqual({ ok: true, said: [] });
+    expect((await lunch()).dishes[0]!.confirmed_at).toBeTruthy();
+    expect((await homeFacts(priya, sharma)).meals.find((m) => m.date === today && m.meal === "lunch")!.dishes[0]!.confirmed_at).toBeTruthy();
+    expect((await tap({ type: "dish", household_id: sharma, date: today, meal: "lunch", position: 1, ok: false })).ok).toBe(true);
+    expect((await lunch()).dishes[1]!.confirmed_at ?? null).toBeNull();
+    expect((await homeFacts(priya, sharma)).events[0]).toMatchObject({ kind: "cook_unsure", title: expect.stringMatching(/^Rekha didi wasn't sure about /) });
+    // A dish that isn't there, another cook's home, a day long gone: nothing is saved.
+    expect(await tap({ type: "dish", household_id: sharma, date: today, meal: "lunch", position: 9, ok: true })).toEqual({ ok: false, error: "menu_changed" });
+    expect(await tap({ type: "dish", household_id: gupta, date: today, meal: "lunch", position: 0, ok: true })).toEqual({ ok: false, error: "not_your_home" });
+    expect(await tap({ type: "dish", household_id: sharma, date: addDays(today, -2), meal: "lunch", position: 0, ok: true })).toEqual({ ok: false, error: "bad_date" });
+  });
+
   it("Shuru locks the meal for the family", async () => {
     expect((await tap({ type: "started", household_id: sharma, meal: "lunch" })).ok).toBe(true);
     const f = await homeFacts(priya, sharma);
