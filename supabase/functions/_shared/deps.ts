@@ -5,7 +5,7 @@ import { downloadMedia, sendButtons, sendList, sendText, sendVideo, type WhatsAp
 import { transcribe } from "../../../packages/connectors/src/speech/sarvam.ts";
 import { transcribeWithGroq } from "../../../packages/connectors/src/speech/groq.ts";
 import { addFeedbackToNotion } from "../../../packages/connectors/src/notion/feedback.ts";
-import type { BotDeps, CatalogItem } from "./bot.ts";
+import { welcomeVideos, type BotDeps, type CatalogItem } from "./bot.ts";
 import type { FeedbackDeps } from "./feedback.ts";
 import { PASTE_REDIRECT, type ZeptoDeps } from "./zepto.ts";
 
@@ -57,6 +57,7 @@ export function botDeps(): BotDeps {
         : undefined,
     // Where the app is published, for the cook's one-time login link.
     appUrl: env("APP_URL"),
+    welcomeVideo: welcomeVideos(env("APP_URL")),
     log: (...a) => console.error(...a),
   };
 }

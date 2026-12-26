@@ -35,6 +35,12 @@ export function loginUrl(appUrl: string | undefined, token: string): string {
   return `${base.endsWith("/") ? base : base + "/"}#cook-login=${token}`;
 }
 
+/** The cook's welcome video in each language. The files are published with the app (apps/web/public). */
+export function welcomeVideos(appUrl: string | undefined): NonNullable<BotDeps["welcomeVideo"]> {
+  const base = (appUrl || DEFAULT_APP_URL).replace(/#.*$/, "").replace(/\/?$/, "/");
+  return { hinglish: `${base}cook-hello-hi.mp4`, en: `${base}cook-hello-en.mp4` };
+}
+
 export interface CookRow {
   cook: { id: string } | null;
   open_question: OpenQuestion | null;
