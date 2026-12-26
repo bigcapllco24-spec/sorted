@@ -2,12 +2,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorNote, Sheet, Top, useToast } from "../components/ui";
+import { ErrorNote, Sheet, useToast } from "../components/ui";
+import { Dock } from "../components/Cutout";
 import { useCatalog } from "../lib/data";
+import { Unfolds } from "../lib/motion";
+import { Ing, Plate, sideScale } from "../components/Plate";
 import { supabase } from "../lib/supabase";
 import { ingredientsOf, isCookDay, isEverydaySide, laterMeals, videoLink, ist, mealsOfDay, normalizeName, type CookDish, type CookMealRow, type Ingredient, type Made, type Meal, type TapMissing } from "../lib/engines";
 import { asHome, cookTap, markSeen, useCookFacts, useRefreshCook } from "./data";
-import { ItemTile, SuppliesLine, itemKey, type ItemState } from "./parts";
+import { Arrow, ItemTile, SuppliesLine, itemKey, type ItemState } from "./parts";
+import { CookTop } from "./CookSide";
 import { toCheck } from "./Kal";
 import { canSpeak, speak, useWords } from "./words";
 
@@ -42,19 +46,20 @@ export function MealScreen() {
   const decided = meal.dishes.length > 0 && !meal.no_cooking;
   const dayWord = isToday ? w.t("today") : w.dayName(date);
 
-  /** True when it was saved. */
-  async function run(tap: Parameters<typeof cookTap>[0], done: string): Promise<boolean> {
+  /** Sends a tap; true when it went through. `done` is the toast to show on this screen. */
+  async function run(tap: Parameters<typeof cookTap>[0], done?: string): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       const r = await cookTap(tap);
       await refresh();
-      if (!r.ok) setError(w.t(r.error === "menu_changed" ? "menu_changed_retry" : "error_generic"));
-      else {
-        toast.show({ text: done });
-        setSheet(null);
+      if (!r.ok) {
+        setError(w.t(r.error === "menu_changed" ? "menu_changed_retry" : "error_generic"));
+        return false;
       }
-      return r.ok;
+      if (done) toast.show({ text: done });
+      setSheet(null);
+      return true;
     } catch (e) {
       setError(w.t(/fetch|network/i.test(String((e as Error)?.message)) ? "offline" : "error_generic"));
       return false;
@@ -63,71 +68,123 @@ export function MealScreen() {
     }
   }
 
+  const closeSheet = () => {
+    setSheet(null);
+    setError(null);
+  };
+
   const readOut = () =>
     speak(w.lang, [h.household.name, w.meal(meal.meal), w.t("people", { n: meal.people ?? h.household.eaters }), ...(meal.spice ? [w.t(`spice_${meal.spice}`)] : []), ...meal.dishes.map((d) => `${w.dish(d)}. ${w.t("needs")}: ${w.list(d.ingredients.map(w.item))}`)].join(". "));
 
-  return (
-    <div className="page no-nav">
-      <Top back="/cook" title={h.household.name} right={f.cook.read_aloud && canSpeak() && decided ? <button className="btn sm ghost" onClick={readOut}>🔊 {w.t("listen")}</button> : undefined} />
-      <div className="job-when">
-        {dayWord} · {w.meal(meal.meal)} · {h.schedule.arrives_at}
-        {decided ? ` · ${w.t("people", { n: meal.people ?? h.household.eaters })}` : ""}
-        {decided && meal.spice ? ` · ${w.t(`spice_${meal.spice}`)}` : ""}
-      </div>
-      <ErrorNote error={error} />
+  const canCook = decided && isToday && isCookDay(date, h.schedule);
+  const asking = canCook && Boolean(meal.started_at) && !meal.cooked_at; // "Rajma ban gaya?"
+  const names = meal.dishes.map((d) => w.dish(d));
+  const title = meal.no_cooking ? w.t("no_cooking") : !decided ? w.t("not_decided") : asking ? w.t("dish_done_q", { dish: w.list(names) }) : w.list(names);
+  const first = meal.dishes[0];
 
-      {meal.no_cooking ? (
-        <div className="note">{w.t("no_cooking")}</div>
-      ) : !decided ? (
-        <div className="note">
-          {w.t("not_decided")}. {w.t("shows_when_decided")}.
+  return (
+    <div className={`page no-nav cook-mealpage${asking ? " asking" : ""}`}>
+      <CookTop back="/cook" right={f.cook.read_aloud && canSpeak() && decided ? <button className="mini cook-listen" onClick={readOut}><SpeakerIcon /> {w.t("listen")}</button> : undefined} />
+      <div className="meal-stage" aria-hidden="true">
+        {asking && (
+          <svg className="steam" width="130" height="110" viewBox="0 0 130 110">
+            <path d="M30 104c-14-18 14-26 0-46s12-30 4-50" />
+            <path d="M66 104c-14-20 16-28 0-50s14-30 4-48" />
+            <path d="M100 104c-12-16 12-24 0-42s10-26 4-44" />
+          </svg>
+        )}
+        <span className="meal-plate">
+          {decided && first ? <Plate name={first.name} id={first.dish_id} size={230} /> : <span className="plate-empty stone" style={{ width: 200, height: 200 }} />}
+        </span>
+        {decided &&
+          meal.dishes.slice(1, 3).map((d, i) => (
+            <span key={d.position} className={`meal-side s${i}`}>
+              <Plate name={d.name} id={d.dish_id} size={Math.round(230 * sideScale(d))} />
+            </span>
+          ))}
+      </div>
+      <div className="aaj-head">
+        <h1 className={`hl-big${title.length > 22 ? " mid" : ""}`}>{title}</h1>
+        <p className="hl-sub">
+          {asking ? (
+            w.t("home_will_know", { home: h.household.name })
+          ) : (
+            <>
+              <b>{h.household.name}</b> · {dayWord} · {w.meal(meal.meal)} · {h.schedule.arrives_at}
+              {decided ? ` · ${w.t("people", { n: meal.people ?? h.household.eaters })}` : ""}
+              {decided && meal.spice ? ` · ${w.t(`spice_${meal.spice}`)}` : ""}
+            </>
+          )}
+        </p>
+        {asking && (
+          <p className="hl-sub tight">
+            {dayWord} · {w.meal(meal.meal)} · {w.t("people", { n: meal.people ?? h.household.eaters })}
+            {meal.spice ? ` · ${w.t(`spice_${meal.spice}`)}` : ""}
+          </p>
+        )}
+        <div className="meal-states">
+          {decided && isToday && meal.started_at && !meal.cooked_at && <span className="st way">{w.t("started")}</span>}
+          {meal.cooked_at && <span className="st ok">{w.t("cooked")}</span>}
+          {decided && <SuppliesLine meal={meal} />}
         </div>
-      ) : (
+      </div>
+
+      {!decided && !meal.no_cooking && <p className="cook-lead muted">{w.t("shows_when_decided")}.</p>}
+      {decided && (
         <>
+          {meal.keep_food ? <div className="note">{w.t("keep_food", { n: meal.keep_food })}</div> : null}
           {meal.dishes.map((d) => (
             <DishCard
               key={d.position}
               dish={d}
+              named={meal.dishes.length > 1}
               busy={busy}
               canConfirm={!meal.cooked_at && !isEverydaySide(d.name)}
               onAnswer={(ok) => run({ type: "dish", household_id: h.household.id, date, meal: meal.meal, position: d.position, name: d.name, ok }, w.t(ok ? "dish_confirmed" : "dish_told"))}
             />
           ))}
-          {meal.keep_food ? <div className="note">{w.t("keep_food", { n: meal.keep_food })}</div> : null}
-          <SuppliesLine meal={meal} />
-          {meal.cooked_at && <div className="pill go big">✓ {w.t("cooked")}</div>}
         </>
       )}
 
-      {decided && isToday && isCookDay(date, h.schedule) && (
-        <div className="bottom-bar">
-          {!meal.started_at && !meal.cooked_at && (
-            <button className="btn" disabled={busy} onClick={() => run({ type: "started", household_id: h.household.id, meal: meal.meal as Meal }, w.t("family_told"))}>
-              {w.t("start")}
-            </button>
-          )}
-          {meal.started_at && !meal.cooked_at && (
-            <button className="btn" disabled={busy} onClick={() => setSheet("made")}>
-              {w.t("done")}
-            </button>
-          )}
+      {canCook && (
+        <section className="cook-sec">
           <button className="btn secondary" disabled={busy} onClick={() => setSheet("ran_out")}>
             {w.t("ran_out")}
           </button>
-          {/* She cooked another day's dish: she says which, the two days change places and the family is told. */}
+          {/* Another day's dish was cooked: the cook says which, the two days change places and the family is told. */}
           {meal.cooked_at && (
             <button className="btn ghost" disabled={busy} onClick={() => setSheet("other")}>
               {w.t("made_other")}
             </button>
           )}
-        </div>
+        </section>
+      )}
+
+      {canCook && !meal.cooked_at && (
+        <Dock>
+          {!sheet && <ErrorNote error={error} />}
+          {!meal.started_at ? (
+            <button className="btn" disabled={busy} onClick={() => run({ type: "started", household_id: h.household.id, meal: meal.meal as Meal }, w.t("family_told"))}>
+              {w.t("start")} <Arrow />
+            </button>
+          ) : (
+            <>
+              <button className="btn" disabled={busy} onClick={() => setSheet("made")}>
+                {w.t("yes_done")} <Arrow />
+              </button>
+              <Link className="btn ghost" to="/cook">
+                {w.t("not_now")}
+              </Link>
+            </>
+          )}
+        </Dock>
       )}
       {decided && !isToday && toCheck([meal]).length > 0 && (
-        <div className="bottom-bar">
+        <Dock>
           <Link className="btn" to={`/cook/home/${h.household.id}/check/${date}`}>
-            {w.t("check_supplies")}
+            {w.t("check_supplies")} <Arrow />
           </Link>
-        </div>
+        </Dock>
       )}
 
       {sheet === "made" && (
@@ -135,9 +192,12 @@ export function MealScreen() {
           dishes={meal.dishes}
           busy={busy}
           error={error}
-          onClose={() => setSheet(null)}
+          onClose={closeSheet}
           onSend={(made) =>
-            run({ type: "cooked", household_id: h.household.id, meal: meal.meal as Meal, made: made.map((m, i) => ({ meal: meal.meal as Meal, position: meal.dishes[i]!.position, made: m })) }, w.t("thanks")).then((ok) => ok && nav("/cook"))
+            run({ type: "cooked", household_id: h.household.id, meal: meal.meal as Meal, made: made.map((m, i) => ({ meal: meal.meal as Meal, position: meal.dishes[i]!.position, made: m })) }).then(
+              // Only on success: on a failure the sheet stays open with the reason in it.
+              (ok) => ok && nav("/cook", { state: { toast: w.t("thanks") } }),
+            )
           }
         />
       )}
@@ -148,14 +208,17 @@ export function MealScreen() {
             <button
               key={m.id}
               type="button"
-              className="card left"
+              className="other-day"
               disabled={busy}
               onClick={() => run({ type: "swap", household_id: h.household.id, meal: meal.meal as Meal, other_id: m.id! }, w.t("family_told"))}
             >
+              <Plate name={m.dishes[0]!.name} id={m.dishes[0]!.dish_id} size={64} />
+              <span className="grow stack tight">
               <span className="small muted">
                 {w.dayName(m.date)} · {w.meal(m.meal)}
               </span>
-              <div className="dish-name">{w.list(m.dishes.map(w.dish))}</div>
+              <b>{w.list(m.dishes.map(w.dish))}</b>
+              </span>
             </button>
           ))}
           <ErrorNote error={error} />
@@ -169,7 +232,7 @@ export function MealScreen() {
           suggestions={ingredientsOf(meal.dishes)}
           busy={busy}
           error={error}
-          onClose={() => setSheet(null)}
+          onClose={closeSheet}
           onSend={(missing) => run({ type: "ran_out", household_id: h.household.id, missing }, w.t("family_told"))}
         />
       )}
@@ -178,18 +241,42 @@ export function MealScreen() {
   );
 }
 
+/** A link to a meal that isn't there (an old link, or a home she no longer cooks for). */
 function NotHere() {
   const w = useWords();
   return (
     <div className="page no-nav">
-      <Top back="/cook" />
-      <div className="note">{w.t("not_decided")}</div>
+      <CookTop back="/cook" />
+      <div className="meal-stage" aria-hidden="true">
+        <span className="meal-plate">
+          <span className="plate-empty stone" style={{ width: 180, height: 180 }} />
+        </span>
+      </div>
+      <div className="aaj-head">
+        <h1 className="hl-big mid">{w.t("meal_not_found")}</h1>
+        <p className="hl-sub">{w.t("meal_not_found_how")}</p>
+      </div>
+      <Dock>
+        <Link className="btn" to="/cook" replace>
+          {w.t("tab_today")}
+        </Link>
+      </Dock>
     </div>
   );
 }
 
-/** A dish and what it needs. "Poora saaman dekho" adds the masalas and garnish from Sorted's recipe. */
-function DishCard({ dish, busy, canConfirm, onAnswer }: { dish: CookDish; busy: boolean; canConfirm: boolean; onAnswer: (ok: boolean) => void }) {
+function SpeakerIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </svg>
+  );
+}
+
+/** A dish and what it needs, as big ingredient dishes. "Poora saaman dekho" adds the masalas and
+ *  garnish from Sorted's recipe. */
+function DishCard({ dish, named, busy, canConfirm, onAnswer }: { dish: CookDish; named: boolean; busy: boolean; canConfirm: boolean; onAnswer: (ok: boolean) => void }) {
   const w = useWords();
   const [open, setOpen] = useState(false);
   const [unsure, setUnsure] = useState(false);
@@ -206,13 +293,28 @@ function DishCard({ dish, busy, canConfirm, onAnswer }: { dish: CookDish; busy: 
       return { main: by("main"), masala: by("masala"), garnish: by("garnish") };
     },
   });
+  const grid = (items: Ingredient[]) => (
+    <Unfolds className="need-grid" parts=".need > .ing-img">
+      {items.map((i) => (
+        <span className="need" key={itemKey(i)}>
+          <Ing id={i.item_id} name={i.name} size={64} />
+          <b>{w.item(i)}</b>
+        </span>
+      ))}
+    </Unfolds>
+  );
   return (
-    <div className="card">
-      <div className="dish-name">{w.dish(dish)}</div>
+    <section className="cook-sec cook-dish">
+      {named && (
+        <div className="dish-top">
+          <Plate name={dish.name} id={dish.dish_id} size={64} />
+          <h2 className="cook-h">{w.dish(dish)}</h2>
+        </div>
+      )}
       {/* Each dish is confirmed by name, so two dishes with alike names are never mixed up. */}
-      {canConfirm && dish.confirmed_at && <div className="pill go">✓ {w.t("dish_confirmed")}</div>}
+      {canConfirm && dish.confirmed_at && <span className="st ok">{w.t("dish_confirmed")}</span>}
       {canConfirm && !dish.confirmed_at && (
-        <>
+        <div className="dish-ask">
           {unsure && (
             <div className="note">
               {main.length > 0 && <span>{w.t("dish_made_with", { items: w.list(main.map(w.item)) })} </span>}
@@ -239,46 +341,40 @@ function DishCard({ dish, busy, canConfirm, onAnswer }: { dish: CookDish; busy: 
               </button>
             )}
           </div>
-        </>
+        </div>
       )}
-      {(dish.left_out ?? []).length > 0 && <div className="line act">{w.t("leave_out", { items: w.list((dish.left_out ?? []).map(w.item)) })}</div>}
-      {!open || !full.data ? (
+      {(dish.left_out ?? []).length > 0 && <span className="st no">{w.t("leave_out", { items: w.list((dish.left_out ?? []).map(w.item)) })}</span>}
+      {!full.data || !open ? (
         <>
           {dish.ingredients.length > 0 && (
-            <div className="needs">
-              <span className="small muted">{w.t("needs")}</span>
-              <div className="row wrap">
-                {dish.ingredients.map((i) => (
-                  <span className="ing" key={itemKey(i)}>
-                    {w.item(i)}
-                  </span>
-                ))}
-              </div>
-            </div>
+            <>
+              <span className="section-title">{w.t("needs")}</span>
+              {grid(dish.ingredients)}
+            </>
           )}
+          {open && full.isError && <span className="st no">{w.t("error_generic")}</span>}
           {dish.dish_id && (
-            <button type="button" className="go-link left" onClick={() => setOpen(true)}>
-              {w.t("full_recipe")} ›
+            <button type="button" className="mini cook-more" disabled={open && full.isFetching} onClick={() => (open && full.isError ? full.refetch() : setOpen(true))}>
+              {open && full.isFetching ? "…" : w.t("full_recipe")}
             </button>
           )}
         </>
       ) : (
-        (["main", "masala", "garnish"] as const).map((role) =>
-          full.data[role].length ? (
-            <div className="needs" key={role}>
-              <span className="small muted">{w.t(`role_${role}`)}</span>
-              <div className="row wrap">
-                {full.data[role].map((i) => (
-                  <span className="ing" key={itemKey(i)}>
-                    {w.item(i)}
-                  </span>
-                ))}
+        <>
+          {(["main", "masala", "garnish"] as const).map((role) =>
+            full.data[role].length ? (
+              <div className="stack tight" key={role}>
+                <span className="section-title">{w.t(`role_${role}`)}</span>
+                {grid(full.data[role])}
               </div>
-            </div>
-          ) : null,
-        )
+            ) : null,
+          )}
+          <button type="button" className="mini cook-more" onClick={() => setOpen(false)}>
+            {w.t("less_recipe")}
+          </button>
+        </>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -288,7 +384,7 @@ function MadeSheet({ dishes, busy, error, onClose, onSend }: { dishes: CookDish[
   const [made, setMade] = useState<Made[]>(() => dishes.map(() => "same"));
   return (
     <Sheet onClose={onClose}>
-      <h2>{w.t("how_much")}</h2>
+      <h3>{w.t("how_much")}</h3>
       {dishes.map((d, i) => (
         <div className="stack tight" key={d.position}>
           <b>{w.dish(d)}</b>
@@ -301,10 +397,12 @@ function MadeSheet({ dishes, busy, error, onClose, onSend }: { dishes: CookDish[
           </div>
         </div>
       ))}
-      <ErrorNote error={error} />
-      <button className="btn" disabled={busy} onClick={() => onSend(made)}>
-        {w.t("send")}
-      </button>
+      <div className="sheet-foot">
+        <ErrorNote error={error} />
+        <button className="btn" disabled={busy} onClick={() => onSend(made)}>
+          {w.t("send")}
+        </button>
+      </div>
     </Sheet>
   );
 }
@@ -347,14 +445,16 @@ export function RanOutSheet({
   const missing: TapMissing[] = shown.filter((i) => (marks[itemKey(i)] ?? "have") !== "have").map((i) => ({ item_id: i.item_id, name: i.name, status: marks[itemKey(i)] as "out" | "low" }));
   return (
     <Sheet onClose={onClose}>
-      <h2>{title ?? w.t("what_ran_out")}</h2>
+      <h3>{title ?? w.t("what_ran_out")}</h3>
       {home && <p className="small muted">{home}</p>}
-      {shown.length > 0 && <p className="small muted">{w.t("tap_to_mark")}</p>}
-      <div className="tiles">
-        {shown.map((i) => (
-          <ItemTile key={itemKey(i)} item={i} state={marks[itemKey(i)] ?? "have"} onChange={(s) => setMarks({ ...marks, [itemKey(i)]: s })} />
-        ))}
-      </div>
+      {(shown.length > 0 || vegetables) && <p className="small muted">{w.t("tap_to_mark")}</p>}
+      {shown.length > 0 && (
+        <div className="ck-grid small">
+          {shown.map((i) => (
+            <ItemTile key={itemKey(i)} item={i} size={64} state={marks[itemKey(i)] ?? "have"} onChange={(s) => setMarks({ ...marks, [itemKey(i)]: s })} />
+          ))}
+        </div>
+      )}
       <input className="input" placeholder={w.t("search_item")} value={find} onChange={(e) => setFind(e.target.value)} />
       {found.length > 0 && (
         <div className="row wrap">
@@ -377,10 +477,13 @@ export function RanOutSheet({
           })}
         </div>
       )}
-      <ErrorNote error={error} />
-      <button className="btn" disabled={busy || missing.length === 0} onClick={() => onSend(missing)}>
-        {missing.length ? w.t("send_n", { n: missing.length }) : w.t("send")}
-      </button>
+      {catalog.data && needle.length >= 2 && found.length === 0 && <div className="no-match">{w.t("no_match")}</div>}
+      <div className="sheet-foot">
+        <ErrorNote error={error} />
+        <button className="btn" disabled={busy || missing.length === 0} onClick={() => onSend(missing)}>
+          {missing.length ? w.t("send_n", { n: missing.length }) : w.t("send")}
+        </button>
+      </div>
     </Sheet>
   );
 }

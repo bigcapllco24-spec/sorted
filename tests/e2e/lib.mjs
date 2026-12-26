@@ -143,13 +143,18 @@ export async function walk(name, { launch = {}, phone = PHONE } = {}) {
 }
 
 export const btn = (page, name) => page.getByRole("button", { name }).first();
-export const tab = (page, name) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
+/** Today has one round button to everything else, More. From there a page is one tap away. */
+const ROW = { Week: "This week" };
+export async function tab(page, name) {
+  await page.goto(`${APP}/more`);
+  await page.locator(".more-links").getByRole("link", { name: ROW[name] ?? name, exact: true }).click();
+}
 export const strip = (page) => page.locator(".strip");
 export const sheet = (page) => page.locator(".sheet");
 
-/** The one-at-a-time prompts a new home meets on Meals ("Who else is in your home?", …): later, each of them. */
+/** The one-at-a-time prompts a new home meets on Today ("Who else is in your home?", …): later, each of them. */
 export async function laterToAll(page) {
-  await page.locator(".tab-head").waitFor();
+  await page.locator(".today").waitFor();
   for (let quiet = 0; quiet < 2; ) {
     const later = page.locator(".sheet").getByRole("button", { name: "Later", exact: true });
     if (await later.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
@@ -160,7 +165,7 @@ export async function laterToAll(page) {
 }
 
 /**
- * A new family taps through setup, up to Meals. The cook has no day off unless `off` says so, so the
+ * A new family taps through setup, up to Today. The cook has no day off unless `off` says so, so the
  * same days are cooking days whichever day this runs. `at` gets each step's name, for pictures.
  * `story`: "skip" the opening story; "seen-before" on this phone, so it doesn't show; "seen" when the page is already past it.
  */
@@ -181,7 +186,7 @@ export async function setUpHome(page, { home, name = "Priya", cook = "Rekha", nu
   await page.getByText("How does your home eat?").waitFor();
   await at("step2-taste");
   await btn(page, "Next").click();
-  const tiles = page.locator(".dish-tile");
+  const tiles = page.locator(".plate-pick.three .pp");
   await tiles.first().waitFor();
   for (let k = 0; k < 4; k++) await tiles.nth(k).click();
   await at("step3-dishes");
@@ -201,12 +206,12 @@ export async function setUpHome(page, { home, name = "Priya", cook = "Rekha", nu
   await page.getByText(`Send ${cook} the link`).waitFor();
   await at("send-the-link");
   await btn(page, "Send link later").click();
-  await page.getByText("You're set :)").waitFor();
+  await page.getByText("You're set.").waitFor();
   // Sorted fills in its ideas while this screen is up.
   await page.waitForTimeout(1500);
   await at("youre-set");
-  await page.locator(".bottom-bar .btn").click();
-  await page.locator(".next-meal").waitFor();
+  await page.locator(".dock .btn").click();
+  await page.locator(".today").waitFor();
   return { number };
 }
 
@@ -235,7 +240,7 @@ export async function homeOf(w, name) {
 /** A name no other run has used, still easy to say. */
 export const homeName = (base) => `${base} ${String(Date.now() % 1_000_000).padStart(6, "0")} ghar`;
 
-/** Everything the strip above the tabs has waiting, most urgent first; it is left on the first one. */
+/** Everything the bar at the bottom of the page has waiting, most urgent first; it is left on the first one. */
 export async function asks(page) {
   const bar = strip(page);
   if (!(await bar.count())) return [];

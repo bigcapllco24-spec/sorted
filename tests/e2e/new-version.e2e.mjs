@@ -42,7 +42,7 @@ await laterToAll(phone);
 const mine = await phone.evaluate(() => Object.entries(localStorage));
 await phone.addInitScript((all) => all.forEach(([k, v]) => localStorage.getItem(k) ?? localStorage.setItem(k, v)), mine);
 await phone.goto(HERE);
-await phone.locator(".next-meal").waitFor();
+await phone.locator(".today").waitFor();
 await phone.evaluate(() => navigator.serviceWorker.ready);
 await phone.waitForFunction(() => navigator.serviceWorker.controller);
 const version = () => phone.evaluate(() => document.documentElement.dataset.v ?? "1");
@@ -60,7 +60,7 @@ ok((await version()) === "1", "the phone has the first version");
 publish(2);
 await comeBack();
 ok(await becomes("2"), "coming back to an open app brings the new version, with nothing to tap");
-await sees(phone.locator(".next-meal"), "and Meals is there");
+await sees(phone.locator(".today"), "and Meals is there");
 
 await phone.goto(`${HERE}/house`);
 await phone.getByRole("button", { name: "All payments" }).first().click();

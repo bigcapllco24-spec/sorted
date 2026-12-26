@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Chip, ErrorNote, Sheet, Stepper, Top } from "../components/ui";
-import { Plate } from "../components/Plate";
+import { Plate, wellKnown } from "../components/Plate";
+import { Dock } from "../components/Cutout";
+import { Arrow } from "./Welcome";
+import "./start.css";
 import { rpc, useCatalog, useFacts, useRefreshFacts } from "../lib/data";
 import { clock, fitsDiet, pronouns, type CookGender, type HomeDiet, type HomeFacts, type Meal, type Weekday } from "../lib/engines";
 import { SORTED_WHATSAPP, shortHomeName } from "./Tour";
@@ -22,17 +25,17 @@ export function Setup() {
   return step === "2" ? <StepCook facts={facts.data} /> : <StepHome facts={facts.data} />;
 }
 
-const STEPS = 4;
+const STEPS = 5;
 
 function Progress({ step }: { step: number }) {
   return (
-    <div className="stack tight">
-      <div className="dots" style={{ justifyContent: "flex-start" }}>
+    <div className="start-progress">
+      <div className="dots">
         {Array.from({ length: STEPS }, (_, i) => i + 1).map((i) => (
           <span key={i} className={i <= step ? "on" : ""} />
         ))}
       </div>
-      <span className="small muted">Step {step} of {STEPS}</span>
+      <span className="kicker-k">{step === STEPS ? "Last step" : `Step ${step} of ${STEPS}`}</span>
     </div>
   );
 }
@@ -74,33 +77,44 @@ function StepHome({ facts }: { facts: HomeFacts }) {
     }
   }
   return (
-    <div className="page no-nav">
+    <div className="page no-nav start setup">
       <div className="top">
         {!made && (
           <button className="back" aria-label="Back" onClick={() => setStartOver(true)}>
-            ‹
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14.5 5.5 8 12l6.5 6.5" />
+            </svg>
           </button>
         )}
       </div>
-      <Progress step={1} />
-      <h2>Who eats at home?</h2>
-      <p className="muted">Your cook sees this with every menu: "Lunch, {eaters} log".</p>
-      <div className="field">
+      <div className="start-head">
+        <Progress step={1} />
+        <h1 className="hl-big mid">Who eats at home?</h1>
+        <p className="hl-sub">Your cook sees this with every menu: "Lunch, {eaters} log".</p>
+      </div>
+      <div className="eaters" aria-hidden="true">
+        {Array.from({ length: Math.min(eaters, 8) }, (_, i) => (
+          <span key={i} className="eater" style={{ animationDelay: `${-i * 0.7}s` }}>
+            <Plate name={EATER_PLATES[i % EATER_PLATES.length]![0]} id={EATER_PLATES[i % EATER_PLATES.length]![1]} size={eaters <= 3 ? 100 : eaters <= 5 ? 80 : 58} />
+          </span>
+        ))}
+      </div>
+      <div className="field start-field center">
+        <label>People eating, usually</label>
+        <Stepper value={eaters} onChange={setEaters} />
+      </div>
+      <div className="field start-field">
         <label htmlFor="home">Home's name</label>
         <input id="home" className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         <span className="small muted">Your cook types this on WhatsApp on arriving, so keep it short.</span>
       </div>
-      <div className="field">
-        <label>People eating, usually</label>
-        <Stepper value={eaters} onChange={setEaters} />
-      </div>
       <CookSees word={shortHomeName(name)} eaters={eaters} />
       <ErrorNote error={error} />
-      <div className="bottom-bar">
+      <Dock>
         <button className="btn" disabled={busy || !name.trim()} onClick={save}>
-          Next
+          Next <Arrow />
         </button>
-      </div>
+      </Dock>
       {startOver && (
         <Sheet onClose={() => setStartOver(false)}>
           <h3>Go back to the start?</h3>
@@ -116,6 +130,9 @@ function StepHome({ facts }: { facts: HomeFacts }) {
     </div>
   );
 }
+
+/** One plate for each person eating, on the first step. */
+const EATER_PLATES: [string, string][] = [["Dal tadka", "dal_tadka"], ["Rajma", "rajma"], ["Aloo paratha", "aloo_paratha"], ["Chole", "chole"], ["Palak paneer", "palak_paneer"], ["Curd rice", "curd_rice"]];
 
 const DAYS: [Weekday, string][] = [
   ["mon", "Mon"],
@@ -194,11 +211,11 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
   }
   return (
     <>
-      <div className="field">
+      <div className="field start-field">
         <label htmlFor="cname">Cook's name</label>
         <input id="cname" className="input" placeholder="Rekha" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
       </div>
-      <div className="field">
+      <div className="field start-field">
         <label>Gender (optional)</label>
         <div className="chips">
           {GENDERS.map(([g, l]) => (
@@ -209,12 +226,12 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
         </div>
         <span className="small muted">Only changes the app's words for you: she, he or they. Your cook never sees this.</span>
       </div>
-      <div className="field">
+      <div className="field start-field">
         <label htmlFor="cphone">WhatsApp number (you can add it later)</label>
         <input id="cphone" className="input" inputMode="tel" placeholder="98123 45678" value={phone} onChange={(e) => setPhone(e.target.value)} />
         <span className="small muted">Talk to {p.them} first. Leave this empty for now and add it later in House. Sorted only replies when {p.they} write{p.s} to it. It never messages {p.them} first.</span>
       </div>
-      <div className="field">
+      <div className="field start-field">
         <label>Which meals does {name.trim() || "your cook"} make?</label>
         <div className="chips">
           {MEALS.map((m) => (
@@ -225,13 +242,13 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
         </div>
         <span className="small muted">{meals.length ? `Sorted plans only ${listMeals(meals)}. Other meals stay off the plan and out of the cook's WhatsApp messages.` : "Tap every meal your cook makes."}</span>
       </div>
-      <div className="field">
+      <div className="field start-field">
         <label htmlFor="carr">{firstVisit}</label>
         <input id="carr" className="input" type="time" value={arrives} onChange={(e) => setArrives(e.target.value)} />
         {arrives && <span className="small muted">On each visit at {clock(arrives)}, {p.they} check{p.s} the kitchen for the next day's food.</span>}
       </div>
       {both && (
-        <div className="field">
+        <div className="field start-field">
           <label className="row toggle">
             <input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />
             <span className="grow">Comes again for dinner</span>
@@ -239,7 +256,7 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
           {twice && <input aria-label="Dinner visit time" className="input" type="time" value={second} onChange={(e) => setSecond(e.target.value)} />}
         </div>
       )}
-      <div className="field">
+      <div className="field start-field">
         <label>Day off</label>
         <div className="chips">
           {DAYS.map(([d, l]) => (
@@ -249,13 +266,18 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
           ))}
         </div>
       </div>
-      {why && arrives && <WhyTwoDays cook={name} arrives={arrives} off={off} />}
-      <div className="bottom-bar">
+      {why && arrives && <WhyTwoDays cook={name} arrives={arrives} off={off} onWa={digits.length === 10} />}
+      <Dock>
         <ErrorNote error={error} />
         <button className="btn" disabled={busy || !name.trim() || (phone.trim() !== "" && phone.replace(/\D/g, "").length < 10) || !meals.length || !arrives || (twice && both && !second)} onClick={submit}>
           {busy ? "Saving…" : submitLabel}
         </button>
-      </div>
+        {!busy && (!name.trim() || !meals.length || (phone.trim() !== "" && phone.replace(/\D/g, "").length < 10)) && (
+          <span className="dock-hint">
+            {!name.trim() ? "Type your cook's name to go on." : !meals.length ? "Tap the meals your cook makes to go on." : "A WhatsApp number has 10 digits. Fix it, or leave it empty for now."}
+          </span>
+        )}
+      </Dock>
       {confirming && (
         <Sheet onClose={() => setConfirming(false)}>
           <h2>Is this {name.trim() || "your cook"}'s WhatsApp number?</h2>
@@ -276,11 +298,13 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
 function StepCook({ facts }: { facts: HomeFacts }) {
   const nav = useNavigate();
   return (
-    <div className="page no-nav">
+    <div className="page no-nav start setup">
       <Top back="/setup/dishes" />
-      <Progress step={4} />
-      <h2>Your cook</h2>
-      <p className="muted">Your cook uses WhatsApp. Nothing to install.</p>
+      <div className="start-head">
+        <Progress step={4} />
+        <h1 className="hl-big mid">Your cook</h1>
+        <p className="hl-sub">Your cook uses WhatsApp. Nothing to install.</p>
+      </div>
       <CookForm facts={facts} submitLabel="Next" why onDone={() => nav("/setup/link")} />
     </div>
   );
@@ -316,33 +340,44 @@ function StepTaste({ facts }: { facts: HomeFacts }) {
     }
   }
   return (
-    <div className="page no-nav">
-      <Top back={edit ? "/" : "/setup/1"} />
-      {!edit && <Progress step={2} />}
-      <h2>How does your home eat?</h2>
-      <p className="muted">Sorted only suggests dishes that fit.</p>
-      <div className="chips">
-        {DIETS.map(([d, l]) => (
-          <Chip key={d} on={diet === d} onClick={() => setDiet(d)}>
-            {l}
-          </Chip>
+    <div className="page no-nav start setup">
+      <Top back={edit ? "/house" : "/setup/1"} />
+      <div className="start-head">
+        {!edit && <Progress step={2} />}
+        <h1 className="hl-big mid">How does your home eat?</h1>
+        <p className="hl-sub">Sorted only suggests dishes that fit.</p>
+      </div>
+      <div className="plate-pick two" role="radiogroup" aria-label="How your home eats">
+        {DIETS.map(([d, l], i) => (
+          <button key={d} type="button" role="radio" aria-checked={diet === d} className={`pp${diet === d ? " on" : ""}`} onClick={() => setDiet(d)}>
+            <span className="pp-pv" style={{ animationDelay: `${-i * 1.3}s` }}>
+              <Plate name={DIET_DISH[d][0]} id={DIET_DISH[d][1]} size={128} />
+              <span className="pp-tick" aria-hidden="true">✓</span>
+            </span>
+            <b>{l}</b>
+            <small>{DIET_SUB[d]}</small>
+          </button>
         ))}
       </div>
       {diet !== "jain" && (
-        <label className="row toggle">
+        <label className="row toggle start-toggle">
           <input type="checkbox" checked={noOg} onChange={(e) => setNoOg(e.target.checked)} />
           <span className="grow">No onion or garlic</span>
         </label>
       )}
       <ErrorNote error={error} />
-      <div className="bottom-bar">
+      <Dock>
         <button className="btn" disabled={busy} onClick={save}>
-          Next
+          Next <Arrow />
         </button>
-      </div>
+      </Dock>
     </div>
   );
 }
+
+/** A dish that shows each way of eating, on its plate. */
+const DIET_DISH: Record<HomeDiet, [string, string]> = { veg: ["Palak paneer", "palak_paneer"], jain: ["Dal tadka", "dal_tadka"], egg: ["Egg curry", "egg_curry"], nonveg: ["Chicken biryani", "chicken_biryani"] };
+const DIET_SUB: Record<HomeDiet, string> = { veg: "No egg, meat or fish", jain: "No roots, onion or garlic", egg: "Veg, and eggs too", nonveg: "Chicken, mutton, fish" };
 
 /** Dishes ticked on step 3 but not saved yet, so going back a step or a reload doesn't lose them. */
 const PICKS_KEY = "sorted-setup-picks";
@@ -381,14 +416,18 @@ function StepDishes({ facts }: { facts: HomeFacts }) {
     () =>
       (catalog.data?.dishes ?? []).filter(
         (d) => d.dish_id && d.diet && (d.meals.includes("lunch") || d.meals.includes("dinner")) && !(d.tags ?? []).includes("side") && fitsDiet({ diet: d.diet, jain_safe: Boolean(d.jain_safe), has_onion_garlic: Boolean(d.has_onion_garlic) }, home),
-      ),
+      )
+        // Everyday favourites (the ones with photos) first, then the rest A to Z.
+        .sort((a, b) => Number(wellKnown(b.dish_id)) - Number(wellKnown(a.dish_id))),
     [catalog.data, home.diet, home.no_onion_garlic],
   );
   // After a change of diet, dishes that no longer fit aren't on the page: they don't count, and aren't saved.
   const picked = catalog.data ? chosen.filter((id) => dishes.some((d) => d.dish_id === id)) : chosen;
   // While searching, dishes already picked stay in the list, so a tick is never hidden.
   const shown = search.trim() ? dishes.filter((d) => picked.includes(d.dish_id!) || dishMatches(d, search)) : dishes;
+  const [full, setFull] = useState(false);
   const toggle = (id: string) => {
+    setFull(!picked.includes(id) && picked.length >= 5);
     const ids = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length >= 5 ? picked : [...picked, id];
     setTicked(ids);
     if (!edit) keepPicks({ home: facts.household.id, ids });
@@ -400,7 +439,7 @@ function StepDishes({ facts }: { facts: HomeFacts }) {
       await rpc("set_home_taste", { p_household: facts.household.id, p_diet: home.diet, p_no_onion_garlic: home.no_onion_garlic, p_regulars: picked });
       await refresh();
       keepPicks(null);
-      // Profile is two steps back: taste, then dishes.
+      // House is two steps back: taste, then dishes.
       if (edit) goBack(nav, "/", 2);
       else nav("/setup/2");
     } catch (e) {
@@ -410,40 +449,44 @@ function StepDishes({ facts }: { facts: HomeFacts }) {
     }
   }
   return (
-    <div className="page no-nav">
+    <div className="page no-nav start setup">
       <Top back={edit ? "/setup/taste?edit" : "/setup/taste"} />
-      {!edit && <Progress step={3} />}
-      <h2>Which dishes does your cook make often?</h2>
-      <p className="muted">Pick 3 to 5. Sorted suggests these, and sometimes something new.</p>
+      <div className="start-head">
+        {!edit && <Progress step={3} />}
+        <h1 className="hl-big mid">Which dishes does your cook make often?</h1>
+        <p className="hl-sub">Pick 3 to 5. Sorted suggests these, and sometimes something new.</p>
+      </div>
       <input className="input search" type="search" placeholder="Search dishes (rajma, paneer, chawal…)" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search dishes" />
       {/* Above the list, so it is seen, and there from the start at one height, so a tap never moves the
           tiles. A search puts its results here instead. */}
       {!edit && !search.trim() && <DishesPlan names={picked.map((id) => dishes.find((d) => d.dish_id === id)?.name ?? "").filter(Boolean)} />}
       {search.trim() && catalog.data && !dishes.some((d) => dishMatches(d, search)) && <p className="small muted">No dish matches "{search}". Try another word, like paneer or aloo.</p>}
-      <div className="dish-grid">
+      <div className="plate-pick three">
         {shown.map((d) => {
           const on = picked.includes(d.dish_id!);
           return (
-            <button key={d.key} className={`dish-tile${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggle(d.dish_id!)}>
-              <Plate name={d.name} size={64} />
-              <span className="n">{d.name}</span>
-              {on && <span className="tick" aria-hidden="true">✓</span>}
+            <button key={d.key} className={`pp${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggle(d.dish_id!)}>
+              <span className="pp-pv">
+                <Plate name={d.name} id={d.dish_id} size={92} />
+                <span className="pp-tick" aria-hidden="true">✓</span>
+              </span>
+              <b>{d.name}</b>
             </button>
           );
         })}
       </div>
-      <div className="bottom-bar">
+      <Dock>
         <ErrorNote error={error} />
-        <span className="bar-sum">{picked.length} of 5 picked</span>
         <button className="btn" disabled={busy || picked.length < 3} onClick={save}>
-          Next
+          Next <Arrow />
         </button>
-      </div>
+        <span className={`dock-hint${full ? " warn-line" : ""}`}>{full ? "That's 5. Take one off to pick another." : picked.length < 3 ? `${picked.length} of 5 picked · pick at least 3` : `${picked.length} of 5 picked`}</span>
+      </Dock>
     </div>
   );
 }
 
-/** After the cook is saved: send the cook the link now, or later from Today or Profile. */
+/** After the cook is saved: send the cook the link now, or later from Today or House. */
 function StepLink({ facts }: { facts: HomeFacts }) {
   const nav = useNavigate();
   const cook = facts.cook?.name ?? "your cook";
@@ -451,22 +494,30 @@ function StepLink({ facts }: { facts: HomeFacts }) {
   const to = facts.cook?.phone?.replace(/\D/g, "") ?? "";
   const done = () => nav("/tour", { replace: true });
   return (
-    <div className="page no-nav">
+    <div className="page no-nav start setup">
       <Top back="/setup/2" />
-      <h2>Send {cook} the link</h2>
-      <p className="muted">One tap opens WhatsApp with a short, polite message. {cook} taps the link inside and presses send. That's all.</p>
+      <div className="start-head">
+        <Progress step={5} />
+        <h1 className="hl-big mid">Send {cook} the link</h1>
+        <p className="hl-sub">One tap opens WhatsApp with a short, polite message. {cook} taps the link inside and presses send. That's all.</p>
+      </div>
       <CookVisit cook={cook === "your cook" ? "Your cook" : cook} word={shortHomeName(facts.household.name)} />
       {text ? <div className="script">{text}</div> : <div className="note">Sorted's WhatsApp number isn't set in this copy of the app yet.</div>}
-      <div className="bottom-bar">
+      {text && !to && (
+        <div className="note">
+          No WhatsApp number is saved for {cook}, so WhatsApp will ask who to send it to. <Link to="/setup/2">Add {cook}'s number</Link> to send it straight to {cook}.
+        </div>
+      )}
+      <Dock>
         {text && (
           <a className="btn" href={`https://wa.me/${to}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" onClick={() => { localStorage.setItem(cookLinkSentKey(facts.household.id), "1"); setTimeout(done, 400); }}>
             Send on WhatsApp
           </a>
         )}
-        <button className="btn ghost" onClick={done}>
+        <button className={text ? "btn ghost" : "btn"} onClick={done}>
           Send link later
         </button>
-      </div>
+      </Dock>
     </div>
   );
 }

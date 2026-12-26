@@ -107,7 +107,7 @@ function Product({ shop, p }: { shop: Shop; p: ShopProduct }) {
     <div className="g-row">
       <button className="g-open" onClick={() => setCard(true)} aria-label={`${p.name}: photo and details`}>
         <span className={`g-ph${p.inStock ? "" : " dim"}`}>
-          <Photo image={p.image} />
+          <Photo real image={p.image} name={p.name} />
         </span>
         <span className="g-t">
           <b>{p.name}</b>

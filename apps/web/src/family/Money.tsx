@@ -10,7 +10,9 @@ import { useFacts } from "../lib/data";
 import { addDays, ist, monthName, monthOf, payDue, payNote, pronouns, rupeesText, upiLink, type HomeFacts, type PayMonth } from "../lib/engines";
 import { useSession } from "../lib/session";
 import { amountTyped, useRefreshSpend, wholeRupees } from "../lib/spend";
-import { FamilyNav, capital, cookOf, useRun } from "./common";
+import { capital, cookOf, useRun } from "./common";
+import { Dock } from "../components/Cutout";
+import "./shop.css";
 import "./house.css";
 
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -20,10 +22,12 @@ export function Money() {
   const f = useFacts(useSession().householdId).data;
   if (!f) return <div className="page" />;
   return (
-    <div className="page house">
-      <Top back="/house" title={f.cook ? `${capital(f.cook.name)}'s salary` : "Salary"} />
+    <div className="page no-nav house money-page">
+      <Top back="/house" />
+      <header className="page-head">
+        <h1 className="hl-big">{f.cook ? `${capital(f.cook.name)}'s salary` : "Salary"}</h1>
+      </header>
       {f.cook ? <Salary f={f} /> : <NoCook />}
-      <FamilyNav />
     </div>
   );
 }
@@ -70,7 +74,8 @@ function Salary({ f }: { f: HomeFacts }) {
     );
   return (
     <>
-      <div className="stack">
+      <div className="pay-hero">
+        <Coins />
         <span className="big-money">{rupeesText(due?.month.amount_inr ?? monthly)}</span>
         <span className="muted">{due ? dueWords(due.month, due.early) : `${cook} is paid up`}</span>
       </div>
@@ -121,6 +126,18 @@ function Salary({ f }: { f: HomeFacts }) {
   );
 }
 
+/** A little stack of gold coins, as on the cook's Hisaab. */
+function Coins() {
+  return (
+    <span className="coin-stack" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i>₹</i>
+    </span>
+  );
+}
+
 /** "December, due on 1 January. 21 days worked so far, 1 day marked off." The days off every week aren't counted. */
 function dueWords(m: PayMonth, early: boolean): string {
   const next = monthName(monthOf(addDays(m.month, 31)));
@@ -134,7 +151,7 @@ function PayAmount({ start, onSave, busy }: { start: string; onSave: (n: number)
   return (
     <div className="row">
       <input className="input" inputMode="numeric" placeholder="₹ a month, e.g. 6000" value={value} onChange={(e) => setValue(amountTyped(e.target.value))} aria-label="Monthly salary in rupees" />
-      <button className="btn sm" style={{ minHeight: 48 }} disabled={busy || n <= 0 || n > 200000} onClick={() => onSave(n)}>
+      <button className="btn sm" style={{ minHeight: 48, flex: "none" }} disabled={busy || n <= 0 || n > 200000} onClick={() => onSave(n)}>
         Save
       </button>
     </div>
@@ -169,7 +186,7 @@ function PayPanel({ f, month, onMark }: { f: HomeFacts; month: PayMonth; onMark:
     <>
       {upi ? (
         <>
-          <div className="card pay-qr-card">
+          <div className="pay-scan">
             {qr && <img src={qr} alt={`UPI QR code to pay ${cook}`} />}
             <div className="stack tight">
               <b>Scan with any UPI app</b>
@@ -179,18 +196,22 @@ function PayPanel({ f, month, onMark }: { f: HomeFacts; month: PayMonth; onMark:
               <span className="upi-id">{upi}</span>
             </div>
           </div>
-          <button className="btn" onClick={copyAndOpen}>
-            {copied ? "Copied. Opening your UPI app…" : "Copy UPI ID and open my UPI app"}
-          </button>
         </>
       ) : (
         <div className="note">
           {cook} hasn't added {p.their} UPI ID yet. {p.They} can add it in the Hisaab tab. You can still pay in cash, or by UPI to {p.their} number, and mark it here.
         </div>
       )}
-      <button className="btn secondary" onClick={onMark}>
-        Paid already? Mark as paid
-      </button>
+      <Dock>
+        {upi && (
+          <button className="btn" onClick={copyAndOpen}>
+            {copied ? "Copied. Opening your UPI app…" : "Copy UPI ID and open my UPI app"}
+          </button>
+        )}
+        <button className={`btn${upi ? " ghost" : ""}`} onClick={onMark}>
+          Paid already? Mark as paid
+        </button>
+      </Dock>
     </>
   );
 }

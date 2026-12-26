@@ -19,7 +19,7 @@ same `dev:stack`, two at a time. The exceptions:
 
 - `zepto.e2e.mjs` needs a `dev:stack` that was **just started**: the stand-in Zepto has one account and one cart.
 - `zepto-delivery.e2e.mjs` needs one just started with `ZEPTO_FREE_FROM=199 pnpm dev:stack`: delivery is then free from ₹199. `zepto-small-cart.e2e.mjs` needs `ZEPTO_FREE_FROM=199 ZEPTO_SMALL_CART=1`, and `zepto-bill-cases.e2e.mjs` those two and `ZEPTO_REFUSE=v-curd`.
-- `zepto-connect.e2e.mjs` needs `ZEPTO_PASTE=1 pnpm dev:stack`. Never run it beside another Zepto script.
+- `zepto-connect.e2e.mjs`, `zepto-guide.e2e.mjs` and `first-day.e2e.mjs` need `ZEPTO_PASTE=1 pnpm dev:stack`. Never run it beside another Zepto script.
 - `journey.e2e.mjs` moves the clock and needs its own set-up, below.
 
 Or all of them, on a backend of its own, as every release does: `POSTGREST_BIN=… bash tests/e2e/all.sh`
@@ -34,12 +34,18 @@ looks at those sizes instead, and keeps a picture of each.
 | Script | What it walks through |
 | --- | --- |
 | `pilot` | A new family's first day: the opening story, setup, inviting the cook, then the cook's visit on WhatsApp and what was asked for arriving in Groceries and on the list |
-| `meals` | The Meals tab: the next meal, the other days' cards and where each leads, the strip above the tabs, okra from needed to bought, was it cooked, rating dishes, who's eating, being away, adding a dish |
-| `meals-days` | The Meals tab in every state: one meal a day and two, morning to night, nothing picked, long names, the cook off, away |
+| `home` | Today, step by step: pick a meal, place its order, was it cooked, how was it |
+| `week` | This week: who's eating, guests, being away, adding a dish |
+| `day-cards` | Each day's lines, from "to buy" to "bought" |
+| `family` | Two people deciding together: suggesting, changing, and who approved |
+| `dish-ingredients` | A dish's ingredients: amounts, leaving one out, adding one |
+| `first-day` | From setup to the first Zepto sign-in, with the phone reloading halfway |
+| `setup-story` | The opening story and every step of setup |
+| `zepto-guide` | The film of how connecting Zepto works |
 | `approve-food` | Picking a day and approving it, what it needs, approving Sorted's idea as it is, and someone else asking to change an approved meal |
 | `food` | Finding dishes, staples, a dish's ingredients and amounts, leaving something out, checking a day, calories and protein, and the week's food budget |
 | `new-version` | A new version published while the app is open: it comes by itself, and never while something is open or being typed |
-| `house` | The House tab: letting someone in, what was spent and who paid, days off, thank-yous, and the salary from due to confirmed |
+| `house` | House: letting someone in, what was spent and who paid, days off, thank-yous, and the salary from due to confirmed |
 | `zepto` | Ordering: a typed list, packs, aisles, search, the cart, the bill, holding to pay, an unpaid order (no real orders) |
 | `zepto-delivery` | A cart just short of free delivery: what the bill offers, one tap for free delivery, and when Zepto still charges |
 | `zepto-small-cart` | A real small bill (₹67 became ₹130): how much is fees, filling the cart with needed things in one tap, and a home that needs nothing |
@@ -47,7 +53,7 @@ looks at those sizes instead, and keeps a picture of each.
 | `zepto-connect` | Signing in to Zepto by copy and paste: the film, the steps, and a phone that reloads halfway |
 | `cook` | The cook's own side: signing in, today, a meal, tomorrow's check, days off, homes, pay, language |
 | `back` | Where the phone's back and the app's ‹ lead |
-| `open-on-home` | The app opens on Meals after setup and signing in, a reload stays put, and old links still work |
+| `open-on-home` | The app opens on Today after setup and signing in, a reload stays put, and old links still work |
 | `screens` | Every screen at five sizes: nothing under a bar, nothing scrolling sideways, never two bars; feedback by holding the screen; their / his / her |
 | `looks` | The family's screens with very short and very long names, and the plate with one dish and with three |
 | `voice-feedback` | A voice note about the app, a phone that refuses the microphone, and typing |
@@ -61,7 +67,7 @@ looks at those sizes instead, and keeps a picture of each.
 
 ## The other files
 
-- `lib.mjs`: what the scripts share (the phone, setting up a home, reading the strip above the tabs).
+- `lib.mjs`: what the scripts share (the phone, setting up a home, opening a page from More).
 - `cook-says.ts`: be the cook on WhatsApp: `npx tsx tests/e2e/cook-says.ts +919800000001 "Sharma"`.
 - `cook-seed.ts`: two homes that share one cook, for `cook` and `screens`.
 
@@ -74,6 +80,7 @@ To use another copy of the backend, set `APP_URL` (the web app), `API_URL` (`dev
 side over two days: plan Tuesday and Wednesday on day 1, the 7 PM Zepto cart, paying, the cook's voice note
 on day 2, adding what was asked for to the cart, and from then on one day at a time. It ends in
 `build/e2e-shots/journey/journey.mp4`, with stills beside it. It takes about five minutes.
+Its steps still follow the screens from before Today had one action at a time, so it needs updating before it is filmed again.
 
 It moves the clock, so the database and `dev:stack` run under a clock that can be moved:
 

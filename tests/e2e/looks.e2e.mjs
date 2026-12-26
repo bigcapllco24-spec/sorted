@@ -12,7 +12,7 @@ for (const [kind, name, cook, more] of [
   ["long", "Venkatanarasimha", "Annapoorneshwari", ["Lakshmi Priyadarshini", "Jo", "Balasubramaniam", "Rukmini Devi"]],
 ]) {
   const page = await w.phone();
-  // Tonight's dinner is what it looks at, and once dinner time has passed Meals moves on to tomorrow.
+  // Tonight's dinner is what it looks at, and once dinner time has passed Today moves on to tomorrow.
   await clockAt(page, "20:00");
   const HOME = kind === "short" ? homeName("Om") : homeName("Venkataraman Iyer and family");
   await setUpHome(page, { home: HOME, name, cook });
@@ -27,36 +27,34 @@ for (const [kind, name, cook, more] of [
   for (const day of [today, next]) for (const meal of ["lunch", "dinner"]) await home.plan(day.d, meal, kind === "long" ? dishes : dishes.slice(0, 1));
   await home.as("select public.add_to_list($1, $2)", [home.id, JSON.stringify(kind === "long" ? [{ item_id: "onion", name: "Onion" }, { name: "Unsweetened almond milk, the blue one from the shop" }, { name: "Extraordinarilylongunbrokenname" }] : [{ item_id: "onion", name: "Onion" }])]);
 
-  const meals = async () => {
+  const front = async () => {
     await page.goto(APP);
-    await page.locator(".next-meal").waitFor();
+    await page.locator(".today").waitFor();
     await page.waitForTimeout(700);
   };
-  await meals();
-  await shot(page, `${kind}-meals`);
-  await page.locator(".day-row").evaluate((e) => (e.scrollLeft = 200));
-  await shot(page, `${kind}-days-slid`);
-  await page.locator(".nm-open").click();
+  await front();
+  await shot(page, `${kind}-today`);
+  // Who eats one meal, a day off, and a trip, all opened from Week.
+  await page.goto(`${APP}/week`);
+  await page.getByRole("button", { name: /^Who's eating/ }).first().click();
   await sheet(page).waitFor();
-  await shot(page, `${kind}-a-meal`);
-  await sheet(page).getByRole("button", { name: "Who's eating" }).click();
   await shot(page, `${kind}-whos-eating`);
-  // One dish alone is where the plate is emptiest, and three with bread where it is fullest.
-  if (kind === "short")
-    for (const plate of [["aloo_paratha"], ["masala_dosa"], ["dal_tadka", "aloo_gobi", "roti"]]) {
-      await home.plan(today.d, "dinner", plate);
-      await page.waitForTimeout(10_500); // what is on the phone counts as fresh for 10 seconds
-      await meals();
-      await shot(page, `plate-${plate[0]}`);
-      // On the stove: it can no longer be changed.
-      await db.query("update public.meals set started_at = now() where household_id = $1 and date = $2 and meal = 'dinner'", [home.id, today.d]);
-      await page.waitForTimeout(10_500);
-      await meals();
-      await shot(page, `cooking-${plate[0]}`);
-      await db.query("update public.meals set started_at = null where household_id = $1 and date = $2 and meal = 'dinner'", [home.id, today.d]);
-    }
+  await page.keyboard.press("Escape");
+  await sheet(page).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Someone away for a few days?" }).click();
+  await sheet(page).waitFor();
+  await shot(page, `${kind}-away`);
+  await page.keyboard.press("Escape");
+  // On the stove: Week offers to keep someone's food.
+  await db.query("update public.meals set started_at = now() where household_id = $1 and date = $2 and meal = 'dinner'", [home.id, today.d]);
+  await page.waitForTimeout(10_500); // what is on the phone counts as fresh for 10 seconds
+  await page.goto(`${APP}/week`);
+  await page.waitForTimeout(700);
+  await shot(page, `${kind}-week-cooking`, true);
+  await front();
+  await shot(page, `${kind}-today-cooking`);
   const dish = await w.one("select id from public.meals where household_id = $1 and date = $2 and meal = 'lunch'", [home.id, next.d]);
-  for (const [path, what] of [["/groceries", "groceries"], ["/list", "list"], ["/at-home", "at-home"], ["/house", "house"], ["/money", "salary"], ["/settings", "you"], [`/pick/${next.d}/lunch`, "pick"], [`/tomorrow/${next.d}`, "approve"], [`/check/${today.d}`, "check"], [`/dish/${dish.id}/0`, "dish"]]) {
+  for (const [path, what] of [["/more", "more"], [`/order/${next.d}/lunch`, "order"], [`/find/${next.d}/lunch`, "find"], ["/setup/taste?edit", "taste"], ["/settings/cook", "cook-details"], ["/groceries", "groceries"], ["/list", "list"], ["/at-home", "at-home"], ["/house", "house"], ["/money", "salary"], ["/settings", "you"], [`/pick/${next.d}/lunch`, "pick"], [`/tomorrow/${next.d}`, "approve"], [`/check/${today.d}`, "check"], [`/dish/${dish.id}/0`, "dish"]]) {
     await page.goto(APP + path);
     await page.waitForTimeout(700);
     await shot(page, `${kind}-${what}`, true);

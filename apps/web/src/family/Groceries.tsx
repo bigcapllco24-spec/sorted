@@ -1,25 +1,25 @@
 // Groceries: what the cook asked for, the rest of the list, and what else may be finished, each with
-// its photo and price from Zepto near this home. A plus puts it in the cart, and the strip above the
-// tabs opens the cart. Aisles and search are for everything else. Looking never orders: nothing is
+// its picture and price from Zepto near this home. A plus puts it in the cart, and the bar at the
+// bottom opens the cart. Aisles and search are for everything else. Looking never orders: nothing is
 // bought until someone holds Pay on Zepto's bill.
 //
 // A home that isn't on Zepto uses the same page as its shopping list; prices come when it connects.
 import { useState, useSyncExternalStore } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { RowLink, Sheet, Strip, useToast } from "../components/ui";
+import { RowLink, Sheet, Strip, StripDock, Top, useToast } from "../components/ui";
 import { goBack } from "../lib/back";
 import { useFacts } from "../lib/data";
 import { paiseText, type HomeFacts, type ZeptoFacts } from "../lib/engines";
 import { useSession } from "../lib/session";
 import { friendlyError } from "../lib/supabase";
 import { useZepto } from "../lib/zepto";
-import { FamilyNav } from "./common";
-import { Address, AllSet, Connect, INVITE, paidLately, useDisconnect } from "./Zepto";
+import { Address, AllSet, Connect, DisconnectSheet, INVITE, keptSignIn, paidLately } from "./Zepto";
 import { Aisle, AislePhoto } from "./groceries/Aisle";
 import { Choose } from "./groceries/Choose";
 import { FindPage } from "./groceries/FindPage";
 import { Down, Find, Line, OffList, Photo, SheetHead, Tile, type ThingProps } from "./groceries/parts";
 import { AISLES, useShop, type Shop, type Thing } from "./groceries/useShop";
+import "./shop.css";
 import "./groceries.css";
 
 export function Groceries() {
@@ -34,36 +34,36 @@ export function Groceries() {
   const failed = params.get("zepto") === "failed";
   if (!f || !z)
     return (
-      <div className="page tab">
-        <div className="tab-head">
-          <h1>Groceries</h1>
-        </div>
+      <div className="page no-nav">
+        <Top back="/more" />
+        <header className="page-head">
+          <h1 className="hl-big">Groceries</h1>
+        </header>
         {zq.error ? <div className="error">{friendlyError(zq.error)}</div> : null}
-        <FamilyNav />
       </div>
     );
-  const connecting = (failed || params.has("connect")) && (!z.connected || z.needs_signin);
+  // Halfway through Zepto's sign-in, with its address still to paste: Groceries opens on that step again.
+  const halfway = Boolean(keptSignIn(f.household.id)?.opened);
+  const connecting = (failed || halfway || params.has("connect")) && (!z.connected || z.needs_signin);
   const first = z.connected && !z.needs_signin && !z.has_address;
   if (connecting || first || (params.has("address") && z.connected))
     return (
-      <div className="page">
+      <div className="page zp-purple zp-nonav">
         <div className="zp">
           {connecting ? (
-            <Connect f={f} z={z} failed={failed} onBack={back} onTry={() => setJustIn(true)} onDone={() => setParams({}, { replace: true })} />
+            <Connect f={f} z={z} failed={failed} onBack={halfway ? () => goBack(nav, "/more") : back} onTry={() => setJustIn(true)} onDone={() => setParams({}, { replace: true })} />
           ) : (
             <Address f={f} first={first} onBack={() => (first ? goBack(nav, "/") : back())} onTry={first ? () => setJustIn(true) : undefined} onClose={() => (first ? setParams({}, { replace: true }) : back())} />
           )}
         </div>
-        <FamilyNav />
       </div>
     );
   if (justIn && z.connected && !z.needs_signin)
     return (
-      <div className="page">
+      <div className="page zp-purple zp-nonav">
         <div className="zp">
           <AllSet z={z} onContinue={() => setJustIn(false)} />
         </div>
-        <FamilyNav />
       </div>
     );
   return <Home key={z.address_label} f={f} z={z} />; // another address, another store: start afresh
@@ -95,16 +95,21 @@ function Home({ f, z }: { f: HomeFacts; z: ZeptoFacts }) {
   });
 
   return (
-    <div className="page tab groc">
+    <div className="page no-nav groc">
       <div className="g-under" {...(covered ? { inert: "" } : {})}>
-        <div className="tab-head">
-          <h1>Groceries</h1>
-          {shop.linked && (
-            <button className="tab-link" onClick={() => go({ address: "1" })} aria-label={`Delivering to ${z.address_label ?? "your Zepto address"}. Change`}>
+        <Top
+          back="/more"
+          right={
+            shop.linked && (
+            <button className="date-chip g-addr" onClick={() => go({ address: "1" })} aria-label={`Delivering to ${z.address_label ?? "your Zepto address"}. Change`}>
               <span className="g-where">{z.address_label ?? "Address"}</span> <Down />
             </button>
-          )}
-        </div>
+            )
+          }
+        />
+        <header className="page-head">
+          <h1 className="hl-big">Groceries</h1>
+        </header>
         <div className="g-find">
           <button className="g-box" onClick={() => go({ find: "1" })}>
             <Find /> Search, or type a list
@@ -171,7 +176,7 @@ function Home({ f, z }: { f: HomeFacts; z: ZeptoFacts }) {
         </Sheet>
       )}
       {toast.node}
-      <FamilyNav strip={cartStrip(shop, () => (toast.show(null), setOffer(true)))} />
+      <StripDock strip={cartStrip(shop, () => (toast.show(null), setOffer(true)))} />
     </div>
   );
 }
@@ -314,7 +319,7 @@ const Stack = ({ things }: { things: { t?: Thing; image?: string | null; pick?: 
   </span>
 );
 
-/** The strip above the tabs: the cart, an order to pay, or the way to prices. None when there is nothing to do. */
+/** The bar at the bottom: the cart, an order to pay, or the way to prices. None when there is nothing to do. */
 function cartStrip(shop: Shop, onPrices: () => void) {
   const { z, cart, linked } = shop;
   const pill = (to: string, words: string) => (
@@ -366,7 +371,8 @@ function cartStrip(shop: Shop, onPrices: () => void) {
 function Account({ shop, onClose }: { shop: Shop; onClose: () => void }) {
   const { z } = shop;
   const nav = useNavigate();
-  const disconnect = useDisconnect(shop.household, (why) => shop.show({ text: why }));
+  const [off, setOff] = useState(false);
+  if (off) return <DisconnectSheet household={shop.household} onClose={() => setOff(false)} onDone={onClose} />;
   return (
     <Sheet onClose={onClose}>
       <div className="g-sheet">
@@ -387,7 +393,7 @@ function Account({ shop, onClose }: { shop: Shop; onClose: () => void }) {
           <p className="g-note">One Zepto account works for one home. Orders you place in the Zepto app itself don't show here.</p>
         </div>
         <div className="g-sfoot">
-          <button className="g-big ghost" onClick={() => void disconnect().then(onClose)}>
+          <button className="g-big ghost" onClick={() => setOff(true)}>
             Disconnect Zepto
           </button>
         </div>

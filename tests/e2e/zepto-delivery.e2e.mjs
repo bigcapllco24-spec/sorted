@@ -22,6 +22,8 @@ await db.query("select public.zepto_srv_daily_take($1, 'fill')", [home.id]);
 for (const [id, name] of [["curd", "Curd"], ["atta", "Atta"]])
   await db.query("insert into private.kitchen_events (household_id, item_id, name, what, how, source_key, at) values ($1, $2, $3, 'low', 'family', 'say:' || gen_random_uuid(), now())", [home.id, id, name]);
 
+await page.addInitScript(() => localStorage.removeItem("sorted-screens")); // Today has read the kitchen already: read it again
+
 // Onion ₹39, paneer ₹99 and tomato ₹44: ₹182, so ₹17 short.
 await page.goto(`${APP}/groceries`);
 await btn(page, "Search, or type a list").click();
@@ -37,7 +39,7 @@ await page.locator(".zp-card button.zp-row").filter({ hasText: "Home" }).click()
 await page.waitForTimeout(800);
 await page.goto(`${APP}/zepto`);
 await btn(page, "Build cart from my list").click();
-await sees(page.locator(".zp-item").nth(2), "three things in the cart");
+await sees(page.locator(".zitem").nth(2), "three things in the cart");
 await btn(page, "Remove Chips").click(); // the stand-in's leftover
 await page.getByText("Chips").first().waitFor({ state: "detached" });
 
@@ -70,8 +72,8 @@ ok((await db.query("select 1 from public.zepto_orders where household_id = $1", 
 
 // Without paneer: ₹125 is ₹74 short of ₹199. No one thing is worth it, but several needed things together are.
 const fees = page.getByRole("region", { name: "Zepto's fees" });
-await btn(page, "Back").click();
-await page.locator(".zp-item").filter({ hasText: "Paneer" }).getByRole("button", { name: "Remove", exact: true }).click();
+await btn(page.locator(".zp-top"), "Edit cart").click();
+await page.locator(".zitem").filter({ hasText: "Paneer" }).getByRole("button", { name: /^Remove / }).last().click();
 await btn(page, /^See Zepto's bill/).click();
 await sees(page.getByText("Hold to pay ₹155"), "a smaller cart pays for delivery");
 await sees(fees.getByText("₹30 of this ₹155 is Zepto's fees"), "and is told what the fees come to");

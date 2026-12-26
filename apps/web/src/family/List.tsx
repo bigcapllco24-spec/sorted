@@ -1,13 +1,13 @@
 // The shopping list on its own, for whoever goes to the shop: tick what was bought, or send the list
 // to someone. Adding is the search on Groceries.
 import { useRef, useState } from "react";
+import { StackRow } from "../components/Cutout";
 import { RowLink, Top, useToast } from "../components/ui";
-import { rpc, useCatalog, useFacts, useRefreshFacts, useRefreshKitchen } from "../lib/data";
+import { rpc, useFacts, useRefreshFacts, useRefreshKitchen } from "../lib/data";
 import { dayLabel, ist, type ListRow } from "../lib/engines";
 import { useSession } from "../lib/session";
 import { friendlyError } from "../lib/supabase";
-import { FamilyNav } from "./common";
-import { Photo } from "./groceries/parts";
+import "./shop.css";
 import "./groceries.css";
 
 const plain = (name: string) => name.replace(/ \((?!\d).*\)$/, ""); // "Potato (2 kg)" keeps its amount
@@ -15,14 +15,13 @@ const plain = (name: string) => name.replace(/ \((?!\d).*\)$/, ""); // "Potato (
 export function List() {
   const { householdId } = useSession();
   const f = useFacts(householdId).data;
-  const items = useCatalog().data?.items;
   const refresh = useRefreshFacts();
   const refreshKitchen = useRefreshKitchen();
   const toast = useToast();
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // Undo waits until the tick is saved
   // Ticked a moment ago: moves at once, and back with a word when it couldn't be saved.
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
-  if (!f) return <div className="page tab" />;
+  if (!f) return <div className="page" />;
   const today = ist(new Date()).date;
   const isBought = (r: ListRow) => ticked[r.id] ?? Boolean(r.bought_at);
   const open = f.list.filter((r) => !isBought(r));
@@ -45,25 +44,28 @@ export function List() {
   };
   const text = open.map((r) => `• ${r.name}${r.status === "low" ? " (running low)" : ""}`).join("\n");
   const row = (r: ListRow, sub: string, yes: boolean) => (
-    <div key={r.id} className="g-row">
-      <span className={`g-ph${yes ? "" : " dim"}`}>
-        <Photo item_id={r.item_id} shelf={items?.find((i) => i.id === r.item_id)?.shelf} />
-      </span>
-      <span className="g-t">
-        <b>{plain(r.name)}</b>
-        <span className="wrap">{sub}</span>
-      </span>
-      <button className="tab-link" onClick={() => void mark(r, yes)} aria-label={`${plain(r.name)}: ${yes ? "bought" : "undo"}`}>
-        {yes ? "Bought" : "Undo"}
-      </button>
-    </div>
+    <StackRow
+      key={r.id}
+      id={r.item_id}
+      name={plain(r.name)}
+      amt={sub}
+      out={!yes}
+      side={
+        <button className="mini" onClick={() => void mark(r, yes)} aria-label={`${plain(r.name)}: ${yes ? "bought" : "undo"}`}>
+          {yes ? "Bought" : "Undo"}
+        </button>
+      }
+    />
   );
 
   return (
-    <div className="page tab">
-      <Top back="/groceries" title="Shopping list" />
-      {!open.length && <p className="g-note g-none">Nothing to buy. When {f.cook?.name ?? "your cook"} says something is missing, it shows up here the same minute.</p>}
-      <div>{open.map((r) => row(r, why(r, today), true))}</div>
+    <div className="page no-nav shop-page">
+      <Top back="/groceries" />
+      <header className="page-head">
+        <h1 className="hl-big">{open.length ? "What's missing?" : "All sorted."}</h1>
+      </header>
+      {!open.length && <p className="hl-sub g-none">Nothing to buy. When {f.cook?.name ?? "your cook"} says something is missing, it shows up here the same minute.</p>}
+      <div className="stack-list need-list">{open.map((r) => row(r, why(r, today), true))}</div>
       <RowLink title="Add something" sub="One thing, or a whole list at once" to="/groceries?find=1" />
       {open.length > 0 && (
         <div className="g-send">
@@ -80,11 +82,10 @@ export function List() {
           <div className="tab-sec">
             <h2>Bought lately</h2>
           </div>
-          <div>{bought.map((r) => row(r, r.bought_by ? `by ${r.bought_by}` : "just now", false))}</div>
+          <div className="stack-list need-list">{bought.map((r) => row(r, r.bought_by ? `by ${r.bought_by}` : "just now", false))}</div>
         </>
       )}
       {toast.node}
-      <FamilyNav />
     </div>
   );
 }

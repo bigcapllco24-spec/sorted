@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { goBack, useBackCloses } from "../lib/back";
-import { useDockAway } from "../lib/dockAway";
 
 /** `back`: ‹ returns to the page the person came from. A path is where it goes when there is none. */
-export function Top({ title, back, right }: { title?: ReactNode; back?: string | true; right?: ReactNode }) {
+export function Top({ title, back, right, backLabel = "Back" }: { title?: ReactNode; back?: string | true; right?: ReactNode; backLabel?: string }) {
   const nav = useNavigate();
   return (
     <div className="top">
       {back && (
-        <button className="back" aria-label="Back" onClick={() => goBack(nav, back === true ? "/" : back)}>
-          ‹
+        <button className="back" aria-label={backLabel} onClick={() => goBack(nav, back === true ? "/" : back)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M14.5 5.5 8 12l6.5 6.5" />
+          </svg>
         </button>
       )}
       {title && <h1>{title}</h1>}
@@ -41,39 +42,15 @@ export function Stepper({ value, onChange, min = 1, max = 20 }: { value: number;
   );
 }
 
-/** The family's three tabs: Meals, Groceries and House, in one block fixed to the bottom. `strip` is
- *  the dark band on top of it, for the one thing to do next on this tab (or the cart, on Groceries).
- *  Screens inside a tab keep it lit. */
-export function BottomNav({ listCount, houseCount, strip }: { listCount?: number; houseCount?: number; strip?: ReactNode }) {
-  const { pathname } = useLocation();
-  useDockAway();
-  const inside = (paths: string[]) => (paths.some((p) => pathname === p || pathname.startsWith(p + "/")) ? "active" : undefined);
-  const badge = (n: number | undefined, what: string) => (n ? <span className="badge" aria-label={`${n} ${what}`}>{n}</span> : null);
-  return (
-    <div className={`dock${strip ? " with-strip" : ""}`}>
-      {strip}
-      <nav className="nav three" aria-label="Main">
-        <NavLink to="/" end className={inside(["/pick", "/check", "/tomorrow", "/dish"])}>
-          <Icon name="meals" />
-          Meals
-        </NavLink>
-        <NavLink to="/groceries" className={inside(["/list", "/zepto", "/at-home"])}>
-          <Icon name="basket" />
-          Groceries{badge(listCount, "to buy")}
-        </NavLink>
-        <NavLink to="/house" className={inside(["/money"])}>
-          <Icon name="home" />
-          House{badge(houseCount, "waiting for you")}
-        </NavLink>
-      </nav>
-    </div>
-  );
+/** Holds a Strip at the bottom of the page. Nothing to do: nothing there. */
+export function StripDock({ strip }: { strip: ReactNode }) {
+  return strip ? <div className="strip-dock">{strip}</div> : null;
 }
 
-/** The dark band above the tabs: what to do, and one button. */
+/** The one thing to do next on a page (the cart, on Groceries): a white bar floating at the bottom, with one button. */
 export function Strip({ title, sub, kicker, act, tone }: { title: ReactNode; sub?: ReactNode; kicker?: ReactNode; act?: ReactNode; tone?: "go" | "no" }) {
   return (
-    <div className={`strip${tone ? ` ${tone}` : ""}`} role={tone ? "status" : undefined}>
+    <div className="strip" role={tone ? "status" : undefined}>
       <span className="strip-text">
         {kicker && <span className="strip-kicker">{kicker}</span>}
         <b>{title}</b>
@@ -163,6 +140,43 @@ export function Sheet({ onClose, backLeaves, children }: { onClose: () => void; 
         {children}
       </div>
     </div>
+  );
+}
+
+/** Ask once before something that can't be taken back. The sheet says what will happen, in words,
+ *  and the safe choice is always the bigger, easier one to reach. */
+export function ConfirmSheet({
+  title,
+  body,
+  yes,
+  no = "Cancel",
+  danger,
+  busy,
+  busyLabel = "One moment…",
+  onYes,
+  onClose,
+}: {
+  title: string;
+  body?: ReactNode;
+  yes: string;
+  no?: string;
+  danger?: boolean;
+  busy?: boolean;
+  busyLabel?: string;
+  onYes: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet onClose={onClose}>
+      <h3>{title}</h3>
+      {body && <div className="muted">{body}</div>}
+      <button className={`btn${danger ? " danger" : ""}`} disabled={busy} onClick={onYes}>
+        {busy ? busyLabel : yes}
+      </button>
+      <button className="btn secondary" onClick={onClose}>
+        {no}
+      </button>
+    </Sheet>
   );
 }
 

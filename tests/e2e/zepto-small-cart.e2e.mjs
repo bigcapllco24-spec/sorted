@@ -34,7 +34,7 @@ await page.locator(".zp-card button.zp-row").filter({ hasText: "Home" }).click()
 await page.waitForTimeout(800);
 await page.goto(`${APP}/zepto`);
 await btn(page, "Build cart from my list").click();
-await sees(page.locator(".zp-item").nth(2), "three things in the cart");
+await sees(page.locator(".zitem").nth(2), "three things in the cart");
 await btn(page, "Remove Chips").click(); // the stand-in's leftover
 await page.getByText("Chips").first().waitFor({ state: "detached" });
 
@@ -50,7 +50,7 @@ await sees(help.getByText("If this can wait, ordering more at once may save abou
 ok((await help.getByRole("button").count()) === 0, "and nothing is pushed");
 await shot(page, "nothing-needed", true);
 await page.unroute(kitchen);
-await btn(page, "Back").click();
+await btn(page.locator(".zp-top"), "Edit cart").click();
 await page.reload();
 
 await btn(page, /^See Zepto's bill/).click();

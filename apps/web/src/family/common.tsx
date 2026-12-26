@@ -1,29 +1,15 @@
-// Small pieces the family's tabs share: the nav with the list count, and running a database
-// function with an error line and a toast.
-import { flash } from "../components/Flash";
-import { useState, type ReactNode } from "react";
+// Small pieces the family's pages share, and running a database function with an error line and a toast.
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BottomNav, Chip, Icon, useToast } from "../components/ui";
-import { atMyDoor, rpc, useFacts, usePeople, useRefreshFacts } from "../lib/data";
-import { dishKey, ist, payDue, tally, type ChangeRequest, type FamilyDish, type HomeFacts, type Meal, type MealRow, type Rating } from "../lib/engines";
-import { useSession } from "../lib/session";
+import { Chip, useToast } from "../components/ui";
+import { flash } from "../components/Flash";
+import { rpc, useRefreshFacts } from "../lib/data";
+import { askCookedAt, dishKey, ist, mealCard, needsApproval, planDays, tally, type ChangeRequest, type FamilyDish, type HomeFacts, type Meal, type MealRow, type Rating } from "../lib/engines";
 import { friendlyError } from "../lib/supabase";
 
-export function FamilyNav({ strip }: { strip?: ReactNode }) {
-  const { householdId, isAdmin } = useSession();
-  const f = useFacts(householdId).data;
-  const people = usePeople(householdId).data;
-  const due = payDue(f?.pay, ist(new Date()).date);
-  return (
-    <BottomNav
-      strip={strip}
-      // The number matches the list in Groceries: things not bought and not yet in the cart.
-      listCount={f?.list.filter((r) => !r.bought_at && !r.in_cart && !r.ordered).length}
-      // Someone at the door, and the cook's pay once it is due.
-      houseCount={(people ?? []).filter((p) => atMyDoor(p, isAdmin)).length + (due?.remind && f?.cook ? 1 : 0)}
-    />
-  );
-}
+/** Does this meal still wait for someone's yes? Once its time has gone by, nobody need approve it. */
+export const waitsForApproval = (f: HomeFacts, m: MealRow, now = new Date()) =>
+  m.dishes.length > 0 && !m.no_cooking && needsApproval(m) && !mealCard(f, m, now).locked && planDays(f, now).includes(m.date) && (m.date !== ist(now).date || now < askCookedAt(m, f.schedule));
 
 /** Run a database function, refresh the home, and show a toast or the error. */
 export function useRun() {
@@ -37,10 +23,8 @@ export function useRun() {
     try {
       await rpc(fn, args);
       await refresh();
-      if (done) {
-        flash(null); // an earlier line may no longer be true
-        toast.show({ text: done });
-      }
+      // Drawn by the app itself: the pop-up this was tapped in may close with its answer.
+      if (done) flash(done);
       return true;
     } catch (e) {
       // Refused: the home may have let this person go. Its facts say so, and the session moves on.
@@ -52,17 +36,6 @@ export function useRun() {
     }
   };
   return { run, error, setError, busy, toast };
-}
-
-/** The profile circle: your first letter. Opens your own page (name, alerts, feedback, signing out). */
-export function SettingsGear() {
-  const { active } = useSession();
-  const letter = initial((active?.username ?? "").trim()) || "•";
-  return (
-    <Link className="avatar" to="/settings" aria-label="Your profile">
-      {letter}
-    </Link>
-  );
 }
 
 /** My request to change a meal someone else approved, while they haven't answered it. */

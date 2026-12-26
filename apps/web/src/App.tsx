@@ -2,19 +2,23 @@ import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { useIsRestoring } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Flash } from "./components/Flash";
-import { PlateDefs } from "./components/Plate";
 import { Spinner } from "./components/ui";
 import { CreateHome, JoinHome, Waiting, Welcome } from "./family/Welcome";
 import { Setup } from "./family/Setup";
 import { StartCook, Tour } from "./family/Tour";
-import { Meals } from "./family/Meals";
+import { Home } from "./family/Home";
+import { Find } from "./family/Find";
+import { More } from "./family/More";
+import { Order } from "./family/Order";
 import { Pick, PickStart } from "./family/Pick";
 import { CheckDay } from "./family/CheckDay";
 import { Tomorrow, TomorrowNeeds } from "./family/Tomorrow";
 import { EditCook, Settings } from "./family/Settings";
+import { Week } from "./family/Week";
 import { HoldForFeedback } from "./family/Feedback";
 import { useCatalog } from "./lib/data";
 import { useFacts } from "./lib/data";
+import { watchFood } from "./lib/motion";
 import { useSession } from "./lib/session";
 import { isConfigured } from "./lib/supabase";
 import { isCookLoginLink, useCookFacts } from "./cook/data";
@@ -60,6 +64,7 @@ const Money = part(loadMoney, (m) => m.Money);
 
 export function App() {
   const loc = useLocation();
+  useEffect(watchFood, []);
   // Reading the phone's saved copy of the screens (lib/keep.ts) takes a moment; nothing decides
   // where to go until it is in, so a link to Week still lands on Week.
   const restoring = useIsRestoring();
@@ -69,18 +74,17 @@ export function App() {
   const cook = isCookLoginLink(loc.hash) || loc.pathname === "/cook" || loc.pathname.startsWith("/cook/");
   return (
     <div className="app">
-      <PlateDefs />
       <Suspense fallback={<Spinner />}>{cook ? <CookSide /> : <Family />}</Suspense>
       <Flash />
     </div>
   );
 }
 
-/** The front door of a home that is set up: Groceries when back from Zepto's sign-in, the tour the first time, else Meals.
+/** The front door of a home that is set up: Groceries when back from Zepto's sign-in, the tour the first time, else Today.
  *  Nothing else decides where the app opens. Only a failed sign-in stays in the address, so Groceries can say so. */
 function FrontDoor({ zepto, tourSeen }: { zepto: string | null; tourSeen: boolean }) {
   if (zepto !== null) return <Navigate to={zepto === "failed" ? "/groceries?zepto=failed" : "/groceries"} replace />;
-  return tourSeen ? <Meals /> : <Navigate to="/tour" replace />;
+  return tourSeen ? <Home /> : <Navigate to="/tour" replace />;
 }
 
 function Family() {
@@ -125,11 +129,11 @@ function Family() {
   const step = facts.data.household.setup_step;
   // The database counts three saved steps; the screens are four. After the home's name comes how it eats.
   const resume = step === 2 && !facts.data.household.regulars?.length ? "taste" : step;
-  // Setup is finished and seen: the phone's back must not walk into it again. Profile edits with ?edit.
+  // Setup is finished and seen: the phone's back must not walk into it again. House edits with ?edit.
   const setupOver = step >= 3 && Boolean(active.tour_seen_at) && !loc.search.includes("edit");
   return (
     <>
-    {step >= 3 && <HoldForFeedback householdId={facts.data.household.id} />}
+      {step >= 3 && <HoldForFeedback householdId={facts.data.household.id} />}
       {step >= 3 && <LoadTheRestSoon />}
     <Routes>
       <Route path="/setup/:step" element={setupOver ? <Navigate to="/" replace /> : <Setup />} />
@@ -145,15 +149,18 @@ function Family() {
           <Route path="/start-cook" element={<StartCook />} />
           <Route path="/pick" element={<PickStart />} />
           <Route path="/pick/:date/:meal" element={<Pick />} />
+          <Route path="/find/:date/:meal" element={<Find />} />
+          <Route path="/order/:date/:meal" element={<Order />} />
+          <Route path="/more" element={<More />} />
           <Route path="/check/:date" element={<CheckDay />} />
           <Route path="/tomorrow/:date" element={<Tomorrow />} />
           <Route path="/tomorrow/:date/needs" element={<TomorrowNeeds />} />
           <Route path="/list" element={<List />} />
-          {/* Today and Week became one tab, Meals (25 Dec). Old links, saved pages and alerts still land there. */}
-          <Route path="/week" element={<Navigate to="/" replace />} />
+          <Route path="/week" element={<Week />} />
           <Route path="/house" element={<House />} />
           <Route path="/groceries" element={<Groceries />} />
-          <Route path="/table" element={<Navigate to="/" replace />} />
+          {/* The Table tab was folded into Week; old links still land somewhere useful. */}
+          <Route path="/table" element={<Navigate to="/week" replace />} />
           <Route path="/at-home" element={<AtHome />} />
           <Route path="/kitchen" element={<Navigate to="/at-home" replace />} />
           <Route path="/money" element={<Money />} />

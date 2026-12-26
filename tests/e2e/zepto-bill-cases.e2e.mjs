@@ -33,7 +33,7 @@ await page.locator(".zp-card button.zp-row").filter({ hasText: "Home" }).click()
 await page.waitForTimeout(800);
 await page.goto(`${APP}/zepto`);
 await btn(page, "Build cart from my list").click();
-await sees(page.locator(".zp-item").nth(2), "three things in the cart");
+await sees(page.locator(".zitem").nth(2), "three things in the cart");
 await btn(page, "Remove Chips").click(); // the stand-in's leftover
 await page.getByText("Chips").first().waitFor({ state: "detached" });
 
@@ -110,7 +110,7 @@ await shot(page, "sold-out", true);
 
 // Well past free delivery.
 await page.goto(`${APP}/zepto`);
-for (let i = 0; i < 6; i++) await page.locator(".zp-item").first().getByRole("button", { name: /more|add one|increase|\+/i }).first().click();
+for (let i = 0; i < 6; i++) await page.locator(".zitem").first().getByRole("button", { name: /more|add one|increase|\+/i }).first().click();
 await page.waitForTimeout(2500);
 await bill();
 await sees(page.locator(".zp-line").filter({ hasText: "Delivery fee" }).getByText("Free"), "a big cart: delivery is free");

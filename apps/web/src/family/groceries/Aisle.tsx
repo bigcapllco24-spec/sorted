@@ -101,7 +101,7 @@ export function Aisle({ shop, at, onGo, onBack, onFind }: { shop: Shop; at: stri
               {products.map((p) => (
                 <div key={p.variantId} className={`g-tile${p.inStock ? "" : " out"}${shop.cart.qty(p.variantId) ? " on" : ""}`}>
                   <button className="g-pic" onClick={() => setCard(p)} aria-label={`${p.name}: photo and details`}>
-                    <Photo big image={p.image} shelf={aisle.shelf} />
+                    <Photo real big image={p.image} name={p.name} />
                   </button>
                   <span className="g-ctl">{count(p)}</span>
                   <b className="two">{p.name}</b>

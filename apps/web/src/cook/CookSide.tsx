@@ -1,8 +1,10 @@
 // The cook's side of the app. Chosen at sign-in: she arrives here from her WhatsApp login link,
 // or by tapping "I'm the cook" on the welcome screen.
-import { useEffect, useRef, useState } from "react";
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Icon, Spinner } from "../components/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Icon, Spinner, Top } from "../components/ui";
+import { Dock } from "../components/Cutout";
+import { WelcomeArt } from "../family/Welcome";
 import { rpc } from "../lib/data";
 import { ensureSession } from "../lib/supabase";
 import { LANGUAGE_NAMES, COOK_LANGUAGES, type CookLanguage } from "../lib/engines";
@@ -16,6 +18,7 @@ import { Leave } from "./Leave";
 import { MereGhar } from "./MereGhar";
 import { Hisaab } from "./Hisaab";
 import { CookSettings } from "./CookSettings";
+import "./cook.css";
 
 
 type LinkState = "none" | "working" | "old" | "locked";
@@ -50,6 +53,13 @@ export function CookSide() {
       nav("/cook", { replace: true });
     })();
   }, [loc.hash, nav, refresh]);
+
+  // An old link opened while already signed in changes nothing: forget its problem, so it isn't
+  // shown later on the login screen after a logout.
+  const signedIn = Boolean(q.data);
+  useEffect(() => {
+    if (signedIn && (link === "old" || link === "locked")) setLink("none");
+  }, [signedIn, link]);
 
   // The language she picked before signing in becomes her saved one.
   const saved = useRef(false);
@@ -117,58 +127,49 @@ function Login({ problem }: { problem: LinkState }) {
   const nav = useNavigate();
   const number = (import.meta.env.VITE_SORTED_WHATSAPP as string | undefined)?.replace(/\D/g, "");
   return (
-    <div className="page no-nav">
-      <div className="hero">
-        <div className="logo">S</div>
-        <span className="small muted">{t("cook_app")}</span>
-        <h2>{t("hello")}</h2>
+    <div className="page no-nav cook-login">
+      <WelcomeArt small />
+      <div className="stack tight">
+        <span className="kicker-k">{t("cook_app")}</span>
+        <h1 className="hl-big">{t("hello")}</h1>
       </div>
       {problem === "old" && <div className="error">{t("login_old")}</div>}
       {problem === "locked" && <div className="error">{t("login_locked")}</div>}
-      <div className="card">
-        <div className="section-title">{t("language")}</div>
-        <LanguageChips />
-      </div>
-      <div className="card">
-        <h3>{t("login_title")}</h3>
+      <section className="cook-sec">
+        <h2 className="cook-h">{t("login_title")}</h2>
         <p className="cook-lead">{t("login_how")}</p>
-        {number ? (
+        {!number && <p className="note">{t("login_no_number")}</p>}
+        <p className="small muted">{t("never_first")}</p>
+      </section>
+      <section className="cook-sec">
+        <span className="section-title">{t("language")}</span>
+        <LanguageChips />
+      </section>
+      <Dock>
+        {number && (
           <a className="btn wa" href={`https://wa.me/${number}?text=Login`} target="_blank" rel="noreferrer">
             <Icon name="whatsapp" /> {t("login_button")}
           </a>
-        ) : (
-          <p className="note">{t("login_no_number")}</p>
         )}
-        <p className="small muted">{t("never_first")}</p>
-      </div>
-      <div style={{ flex: 1 }} />
-      <button className="btn ghost" onClick={() => nav("/")}>
-        {t("im_family")}
-      </button>
+        <button className="btn ghost" onClick={() => nav("/")}>
+          {t("im_family")}
+        </button>
+      </Dock>
     </div>
   );
 }
 
-export function CookNav() {
-  const { t } = useWords();
+/** The house in the home pill and on Mere ghar. */
+export function HouseIcon({ size = 17 }: { size?: number }) {
   return (
-    <nav className="nav">
-      <NavLink to="/cook" end>
-        <Icon name="pick" />
-        {t("tab_today")}
-      </NavLink>
-      <NavLink to="/cook/kal">
-        <Icon name="calendar" />
-        {t("tab_tomorrow")}
-      </NavLink>
-      <NavLink to="/cook/ghar">
-        <Icon name="home" />
-        {t("tab_homes")}
-      </NavLink>
-      <NavLink to="/cook/hisaab">
-        <Icon name="rupee" />
-        {t("tab_pay")}
-      </NavLink>
-    </nav>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />
+    </svg>
   );
+}
+
+/** The top of a screen the cook reached from Aaj: the orange way back, and an optional white button. */
+export function CookTop({ back = "/cook", right }: { back?: string; right?: ReactNode }) {
+  const { t } = useWords();
+  return <Top back={back} backLabel={t("back")} right={right} />;
 }

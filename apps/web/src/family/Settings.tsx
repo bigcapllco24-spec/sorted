@@ -11,6 +11,8 @@ import { ShareMenu } from "./Extras";
 import { openFeedback } from "./Feedback";
 import { LeaveSheet } from "./People";
 import { CookForm } from "./Setup";
+import { flash } from "../components/Flash";
+import "./start.css";
 import "./house.css";
 
 export function Settings() {
@@ -23,7 +25,10 @@ export function Settings() {
   const diet = { jain: "Jain", veg: "Veg", egg: "Veg and egg", nonveg: "Non-veg" }[(f.household.diet ?? "veg") as "jain" | "veg" | "egg" | "nonveg"] ?? "Veg";
   return (
     <div className="page no-nav house">
-      <Top back="/" title="You" />
+      <Top back="/more" />
+      <header className="page-head">
+        <h1 className="hl-big">You</h1>
+      </header>
       <div>
         <div className="info-row">
           <span className="grow stack tight">
@@ -84,9 +89,19 @@ export function EditCook() {
   const f = useFacts(householdId).data;
   if (!f) return null;
   return (
-    <div className="page no-nav">
-      <Top back="/house" title={f.cook ? `Edit ${f.cook.name}` : "Add your cook"} />
-      <CookForm facts={f} submitLabel="Save" onDone={() => goBack(nav, "/house")} />
+    <div className="page no-nav start setup">
+      <Top back="/house" />
+      <div className="start-head">
+        <h1 className="hl-big mid">{f.cook ? `Edit ${f.cook.name}` : "Add your cook"}</h1>
+      </div>
+      <CookForm
+        facts={f}
+        submitLabel="Save"
+        onDone={() => {
+          flash(f.cook ? `Saved ${f.cook.name}'s details` : "Cook added");
+          goBack(nav, "/house");
+        }}
+      />
     </div>
   );
 }

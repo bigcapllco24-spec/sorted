@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Chip, ErrorNote, Icon, Sheet, Top } from "../components/ui";
 import { flash } from "../components/Flash";
@@ -6,8 +6,10 @@ import { rpc, useCatalog, useFacts, useHomeDishes, useRefreshFacts, type Catalog
 import { addDays, checkDeadline, dayLabel, dayName, homeSummary, ist, isCookDay, isLocked, mealsOfDay, needsApproval, normalizeName, planDays, pronouns, shortDay, whenLabel, type HomeFacts, type Meal, type NoCooking } from "../lib/engines";
 import { useSession } from "../lib/session";
 import { askWords, capital, isNotAgain, myAsk } from "./common";
-import { Plate } from "../components/Plate";
 import { Eating, useWho, type Spice } from "./Eating";
+import { Plate, wellKnown } from "../components/Plate";
+import { Dock, FloatPlate } from "../components/Cutout";
+import "./plan.css";
 import { plateFor, rupees, useFood } from "../lib/food";
 import { useTrail } from "../lib/back";
 import { friendlyError } from "../lib/supabase";
@@ -28,6 +30,7 @@ export function dishMatches(d: DishOption, search: string): boolean {
 
 /** /pick with no day: open the day the family should pick for now. */
 export function PickStart() {
+  const { search } = useLocation();
   const { householdId } = useSession();
   const f = useFacts(householdId).data;
   if (!f) return null;
@@ -35,7 +38,7 @@ export function PickStart() {
   const soon = s.soon.find((d) => d.cards.some((c) => c.state === "not_picked"));
   const day = soon ?? s.next;
   const meal = day.cards.find((c) => c.state === "not_picked")?.meal.meal ?? day.cards[0]?.meal.meal ?? "lunch";
-  return <Navigate to={`/pick/${day.date}/${meal}`} replace />;
+  return <Navigate to={`/pick/${day.date}/${meal}${search}`} replace />;
 }
 
 export function Pick() {
@@ -67,7 +70,7 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
   // Approved by someone else: a change goes to them to OK (the database checks this too).
   const approver = row && row.approved_by_id && row.approved_by_id !== f.me?.id && (f.members ?? []).some((x) => x.id === row.approved_by_id) ? capital(row.approved_by ?? "them") : null;
   const asked = approver ? myAsk(f, date, meal) : undefined;
-  // From "Pick {Day}'s food" in Meals: lunch, then dinner, then "Approve {Day}?". Picking never approves.
+  // From "Pick {Day}'s food" on Today or in Week: lunch, then dinner, then "Approve {Day}?". Picking never approves.
   const flow = new URLSearchParams(loc.search).has("flow");
   const flowNext = flow ? (f.schedule?.meals.length ? f.schedule.meals : (["lunch", "dinner"] as Meal[])).find((m, i, all) => i > all.indexOf(meal)) : undefined;
   const waitsForApprove = !row?.approved_by_id && planDays(f, now).includes(date);
@@ -101,8 +104,12 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
   const shown = useMemo(() => {
     const q = normalizeName(ALIASES[normalizeName(search)] ?? search);
     const list = q ? all.filter((d) => dishMatches(d, search)) : all.filter((d) => d.own || d.meals.includes(meal));
+    // The home's usual dishes first, then the ones with photos, then the rest A to Z.
+    const regular = new Set(f.household.regulars ?? []);
+    const rank = (d: DishOption) => (d.own ? 0 : d.dish_id && regular.has(d.dish_id) ? 1 : wellKnown(d.dish_id) ? 2 : 3);
+    if (!q) list.sort((a, b) => rank(a) - rank(b));
     return list.slice(0, q ? 60 : 200);
-  }, [all, search, meal]);
+  }, [all, search, meal, f.household.regulars]);
 
   const who = useWho(f, date, meal);
   const notes = who.notes;
@@ -113,7 +120,7 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
     if (!food) return null;
     const p = plateFor(food, { dish_id: d.dish_id, ingredients: d.ingredients }, people);
     if (!p.kcal) return null;
-    return `For ${people}${p.cost != null ? ` · about ${rupees(p.cost * people)}` : ""} · ${p.kcal} kcal a plate`;
+    return `${p.kcal} kcal${p.cost != null ? ` · ₹${Math.round(p.cost * people)}` : ""}`;
   };
   const total = (() => {
     if (!food || !chosen.length) return null;
@@ -122,6 +129,8 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
     const cost = plates.every((p) => p.cost != null) ? plates.reduce((n, p) => n + (p.cost ?? 0), 0) * people : null;
     return `${chosen.length} ${chosen.length === 1 ? "dish" : "dishes"} for ${people}${cost != null ? ` · about ${rupees(cost)}` : ""}${kcal ? ` · ${kcal} kcal a plate` : ""}`;
   })();
+  // Asking the approver for exactly what's there already would be a request with nothing in it.
+  const changedDishes = [...chosen].sort().join() !== [...startKeys].sort().join() || Boolean(row?.no_cooking);
   const toggle = (k: string) => setChosen((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   const staples = useMemo(() => STAPLES.map((id) => byKey.get(`d:${id}`)).filter((d): d is DishOption => Boolean(d && d.meals.includes(meal))), [byKey, meal]);
 
@@ -129,9 +138,14 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
   const deadline = f.schedule ? checkDeadline(date, f.schedule) : null;
   const cookComes = f.schedule ? isCookDay(date, f.schedule) : false;
   const late = !deadline || deadline <= now;
+  // "today's lunch", "Thursday dinner"
+  const mealName = date === today ? `today's ${meal}` : `${dayLabel(date, today)} ${meal}`;
+  const onWa = Boolean(f.cook?.phone);
   const when = !cookComes
     ? `${cook} isn't coming ${date === today ? "today" : `on ${dayLabel(date, today)}`}. You'll check the ingredients yourself.`
-    : date === today
+    : !onWa
+      ? `${cook} isn't on Sorted's WhatsApp yet. You'll check the ingredients yourself${date === today ? " and tell " + p.them + " the menu" : ""}.`
+      : date === today
       ? row?.with_cook_at
         ? `${cook} already has today's menu. ${p.They} get${p.s} one message about the change.`
         : `For today. ${cook} gets it when ${p.they} message${p.s} Sorted.`
@@ -143,7 +157,7 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
   // Today and the days being planned now end on "Approve {Day}?"; a day further ahead is only saved.
   const endsInApprove = date === today || planDays(f, now).includes(date);
 
-  /** After a save: the next step of the same job, or back to where it was started (that place in Meals). */
+  /** After a save: the next step of the same job, or back to where it was started (Today, or that place in Week). */
   function moveOn(picked: boolean, said: string) {
     drafts.delete(draftKey);
     if (flow && flowNext) return trail.onTo(`/pick/${date}/${flowNext}?flow=1`);
@@ -190,28 +204,39 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
   }
 
   const days = Array.from({ length: 11 }, (_, i) => addDays(today, i));
+  const regulars = new Set(f.household.regulars ?? []);
+  // Who picked what's on the plan now: their initial on its plates (the data has one picker a meal).
+  const picker = row?.picked_by && row.dishes.length && !row.suggested ? { name: capital(row.picked_by), me: Boolean(f.me && row.picked_by_id === f.me.id) } : null;
+  const chosenDishes = chosen.map((k) => byKey.get(k)).filter((d): d is DishOption => Boolean(d));
+  const heroSize = chosenDishes.length <= 1 ? 220 : chosenDishes.length === 2 ? 158 : 138;
   return (
-    <div className="page">
-      <Top back title="Pick food" />
+    <div className="page pick-page">
+      <Top back right={<span className="date-chip">{dateChip(date)}</span>} />
+      <h2 className="pick-title">
+        {flow || date === today ? "Pick " : "Pick for "}
+        {mealName}
+      </h2>
       <div className="days" ref={dayRow}>
         {days.map((d) => {
           const offDay = f.schedule && !isCookDay(d, f.schedule);
           return (
-            <button key={d} className={`day${d === date ? " on" : ""}${offDay ? " off" : ""}`} onClick={() => nav(`/pick/${d}/${meal}`, { replace: true, state: loc.state })}>
+            <button key={d} className={`day${d === date ? " on" : ""}${offDay ? " off" : ""}`} aria-pressed={d === date} onClick={() => nav(`/pick/${d}/${meal}`, { replace: true, state: loc.state })}>
               <div className="d">{d === today ? "Today" : shortDay(d)}</div>
               <div className="n">{Number(d.slice(8))}</div>
             </button>
           );
         })}
       </div>
-      <div className="chips">
-        {meals.map((m) => (
-          <Chip key={m} on={m === meal} onClick={() => nav(`/pick/${date}/${m}`, { replace: true, state: loc.state })}>
-            {m[0]!.toUpperCase() + m.slice(1)}
-          </Chip>
-        ))}
-      </div>
-      <div className={late && cookComes && date !== today ? "note" : "small muted"}>{when}</div>
+      {meals.length > 1 && (
+        <div className="chips">
+          {meals.map((m) => (
+            <Chip key={m} on={m === meal} onClick={() => nav(`/pick/${date}/${m}${flow ? "?flow=1" : ""}`, { replace: true, state: loc.state })}>
+              {m[0]!.toUpperCase() + m.slice(1)}
+            </Chip>
+          ))}
+        </div>
+      )}
+      <div className={late && cookComes && date !== today ? "note" : "small muted when-line"}>{when}</div>
       {approver && !locked && (
         <div className="note">
           {asked
@@ -227,8 +252,8 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
         </div>
       ) : (
         <>
-          <div className="card not-cooking">
-            <span className="label">Not cooking this {meal}?</span>
+          <div className="not-cooking-row" role="group" aria-label={`Not cooking this ${meal}?`}>
+            <span className="label">Not cooking?</span>
             <div className="chips">
               <Chip onClick={() => save("eating_out")}>Eating out</Chip>
               <Chip onClick={() => save("away")}>We're away</Chip>
@@ -236,72 +261,120 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
               {row?.no_cooking && !approver && <Chip onClick={() => save(null)}>Undo no cooking</Chip>}
             </div>
           </div>
-
-          <Eating f={f} who={who} people={people} spice={spice} setSpice={setSpice} when={date === today ? "today" : dayLabel(date, today)} cook={cook} />
-          <div className="card staples">
-            <span className="label">Everyday staples, one tap</span>
-            <div className="chips">
-              {staples.map((d) => (
-                <Chip key={d.key} on={chosen.includes(d.key)} onClick={() => toggle(d.key)}>
-                  {chosen.includes(d.key) ? "✓ " : "+ "}
-                  {STAPLE_LABEL[d.dish_id ?? ""] ?? d.name}
-                </Chip>
-              ))}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="row between">
-              <h3>
-                {dayLabel(date, today)} {meal}
-              </h3>
-              <span className="small muted">{people} people</span>
-            </div>
+          {/* The plate so far floats big at the top. Tap a plate to take it off. */}
+          <section className="pick-hero" aria-live="polite" aria-label="On the plate">
             {chosen.length ? (
-              <div className="picked">
-                {chosen.map((k) => (
-                  <Chip key={k} on={false} onClick={() => setChosen(chosen.filter((x) => x !== k))}>
-                    {byKey.get(k)?.name ?? "…"} ✕
-                  </Chip>
-                ))}
-              </div>
+              <>
+                <div className={`plate-field${chosenDishes.slice(0, 4).length <= 1 ? " one" : ""}`}>
+                  {chosenDishes.slice(0, 4).map((d, i) => (
+                    <FloatPlate
+                      key={d.key}
+                      i={i}
+                      dish={d}
+                      size={heroSize}
+                      onClick={() => setChosen((c) => c.filter((x) => x !== d.key))}
+                      ariaLabel={`Take ${d.name} off`}
+                      label={d.name}
+                      sub={<>× Take off</>}
+                      tone="mu"
+                    />
+                  ))}
+                </div>
+                {/* More than four: the rest as small chips, each takes its dish off. */}
+                {chosen.length > 4 && (
+                  <div className="picked">
+                    {chosen.slice(4).map((k) => (
+                      <button key={k} type="button" className="chip on-plate" onClick={() => setChosen(chosen.filter((x) => x !== k))} aria-label={`Take ${byKey.get(k)?.name ?? "this dish"} off`}>
+                        {byKey.get(k)?.name ?? "…"} <span aria-hidden="true">×</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {picker && !changedDishes ? (
+                  <span className="who-line">
+                    <span className="avs">
+                      <i className={picker.me ? "me" : ""}>{picker.name[0]}</i>
+                    </span>
+                    {picker.me ? "You picked this" : `${picker.name} picked this`}
+                  </span>
+                ) : row?.suggested && !changedDishes ? (
+                  <span className="who-line">Sorted's idea. Nobody has picked yet</span>
+                ) : null}
+              </>
             ) : (
-              <p className="muted small">Add roti, rice or dal above, then pick a main below.</p>
+              <>
+                <FloatPlate dish={null} size={176} label="Nothing on the plate yet" />
+                <p className="hl-sub empty-hint">{row?.no_cooking ? "Marked as no cooking. Picking a dish undoes that." : "Tap Roti, Rice or Dal, then pick a main below."}</p>
+              </>
             )}
-            {row?.no_cooking && <p className="small muted">Marked as no cooking. Picking a dish undoes that.</p>}
-          </div>
+          </section>
 
-          <input className="input" placeholder="Search dishes or an ingredient (paneer, aloo…)" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button className="btn sm secondary" onClick={() => setAdding(true)}>
-            + Add your own dish
-          </button>
-          <div className="stack">
-            {catalog.isLoading && <p className="muted">Loading dishes…</p>}
-            {!catalog.isLoading && search.trim() && !shown.length && <p className="muted small">Nothing matches "{search.trim()}". Try another word, or add your own dish above.</p>}
-            {shown.map((d) => (
-              <DishRow key={d.key} d={d} facts={facts(d)} notAgain={isNotAgain(f, d)} on={chosen.includes(d.key)} onClick={() => toggle(d.key)} />
+          <div className="chips staples-row">
+            {staples.map((d) => (
+              <Chip key={d.key} on={chosen.includes(d.key)} onClick={() => toggle(d.key)}>
+                {chosen.includes(d.key) ? "✓ " : "+ "}
+                {STAPLE_LABEL[d.dish_id ?? ""] ?? d.name}
+              </Chip>
             ))}
           </div>
-          {total && <div className="bar-space" />}
-          <div className="bottom-bar">
-            <ErrorNote error={error} />
-            {total && <div className="bar-sum">{total}</div>}
-            <button className="btn" disabled={busy || (!chosen.length && (!startKeys.length || Boolean(approver)))} onClick={() => save()}>
+
+          <input className="input search" placeholder="Search dishes or an ingredient (paneer, aloo…)" aria-label="Search dishes" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <section className="pick-sec">
+            <div className="section-title">{search.trim() ? "Dishes" : `Dishes for ${meal}`}</div>
+            {catalog.isLoading && <p className="muted">Loading dishes…</p>}
+            {shown.length > 0 && (
+              <div className="pick-field">
+                {shown.map((d, i) => (
+                  <DishTile
+                    key={d.key}
+                    i={i}
+                    d={d}
+                    facts={facts(d)}
+                    notAgain={isNotAgain(f, d)}
+                    usual={Boolean(d.dish_id && regulars.has(d.dish_id))}
+                    picker={startKeys.includes(d.key) ? (row?.suggested ? "idea" : picker) : null}
+                    on={chosen.includes(d.key)}
+                    onClick={() => toggle(d.key)}
+                  />
+                ))}
+              </div>
+            )}
+            {!catalog.isLoading && !shown.length && (
+              <div className="card flat no-match">
+                <p className="muted">No dish called “{search}” yet.</p>
+                <button className="btn sm secondary" onClick={() => setAdding(true)}>
+                  Add “{search}” as your own dish
+                </button>
+              </div>
+            )}
+          </section>
+          <button className="btn secondary" onClick={() => setAdding(true)}>
+            + Add your own dish
+          </button>
+
+          <Eating f={f} who={who} people={people} spice={spice} setSpice={setSpice} when={date === today ? "today" : dayLabel(date, today)} cook={cook} />
+
+          <ErrorNote error={error} />
+          <Dock>
+            <button className="btn" disabled={busy || (!chosen.length && (!startKeys.length || Boolean(approver))) || Boolean(approver && !changedDishes)} onClick={() => save()}>
               {busy
                 ? "Saving…"
-                : approver && chosen.length
-                  ? `Ask ${approver}`
+                : approver
+                  ? chosen.length && changedDishes
+                    ? `Ask ${approver}`
+                    : `Change a dish to ask ${approver}`
                   : chosen.length && flow && (flowNext || endsInApprove)
                     ? flowNext
                       ? `Next: ${dayName(date)} ${flowNext}`
                       : `Next: approve ${dayName(date)}`
                     : chosen.length
-                      ? `Save ${date === today ? "today's" : dayLabel(date, today)} ${meal}`
-                      : startKeys.length && !approver
+                      ? `Save ${mealName}`
+                      : startKeys.length
                         ? "Clear this meal"
                         : "Pick a dish to save"}
             </button>
-          </div>
+            {total && <div className="dock-hint">{total}</div>}
+          </Dock>
         </>
       )}
       {adding && (
@@ -332,18 +405,58 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
   );
 }
 
-function DishRow({ d, on, notAgain, facts, onClick }: { d: DishOption; on: boolean; notAgain?: boolean; facts: string | null; onClick: () => void }) {
+/** "Wed, 24 Dec" for the chip at the top. */
+function dateChip(date: string) {
+  return new Date(`${date}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+}
+
+/** A dish as a floating plate: tap to put it on (or take it off) this meal. Under it, its name and
+ *  why it's here: your own dish, one of your usuals, who picked it, or what it uses. */
+function DishTile({
+  d,
+  i,
+  on,
+  notAgain,
+  usual,
+  picker,
+  facts,
+  onClick,
+}: {
+  d: DishOption;
+  i: number;
+  on: boolean;
+  notAgain?: boolean;
+  usual?: boolean;
+  picker: { name: string; me: boolean } | "idea" | null;
+  facts: string | null;
+  onClick: () => void;
+}) {
+  const ings = d.ingredients.length ? d.ingredients.map((x) => x.name.replace(/ \(.*\)$/, "")).slice(0, 3).join(", ") : "No ingredient list";
   return (
-    <button className={`dish card-dish${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>
-      <Plate name={d.name} size={48} />
-      <span className="grow stack tight">
-        <span className="name">{d.name}</span>
-        {d.own && <span className="why">Your own dish</span>}
-        {notAgain && <span className="why warn">Someone said “not again”</span>}
-        {facts && <span className="facts">{facts}</span>}
-        <span className="ings">{d.ingredients.length ? d.ingredients.map((i) => i.name.replace(/ \(.*\)$/, "")).join(", ") : "No ingredient list"}</span>
+    <button type="button" className={`float-plate ptile${on ? " on" : ""}`} aria-pressed={on} onClick={onClick} title={ings}>
+      <span className="bob" style={{ "--d": `${5.2 + (i % 3) * 0.9}s`, "--dl": `-${(i % 7) * 1.3}s` } as CSSProperties}>
+        <span className="pv">
+          <Plate name={d.name} id={d.dish_id} size={132} />
+          <span className="tick" aria-hidden="true">{on && <Icon name="check" />}</span>
+        </span>
       </span>
-      <span className="tick round">{on && <Icon name="check" />}</span>
+      <b>{d.name}</b>
+      {picker === "idea" ? (
+        <small className="why">Sorted's idea</small>
+      ) : picker ? (
+        <small className="why">
+          <span className="avs">
+            <i className={picker.me ? "me" : ""}>{picker.name[0]}</i>
+          </span>
+          {picker.me ? "Your pick" : `${picker.name}'s pick`}
+        </small>
+      ) : d.own ? (
+        <small className="why">Your own dish</small>
+      ) : usual ? (
+        <small className="why">One of your usuals</small>
+      ) : null}
+      {notAgain && <small className="why warn">Someone said “not again”</small>}
+      <small className="mu">{facts ?? ings}</small>
     </button>
   );
 }
