@@ -33,28 +33,28 @@
 }
 
 /* The calendar: two weeks, or all the days ahead; the chosen day's meals under it. */
-.mcal { margin-top: 12px; padding: 8px 12px 12px; border-radius: var(--radius); background: var(--card); }
+.mcal { margin-top: 20px; padding: 14px 14px 16px; border-radius: var(--radius); background: var(--card); }
 .mcal-top { display: flex; justify-content: space-between; align-items: center; }
 .mcal-month { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; }
 .mcal-month svg.up { transform: rotate(180deg); }
 .mcal-add { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 999px; background: var(--teal); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .mcal-add svg { width: 18px; height: 18px; }
 .mcal-names, .mcal-week { display: grid; grid-template-columns: repeat(7, 1fr); }
-.mcal-names { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
-.mcal-d { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; padding: 4px 0 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
-.mcal-d b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 17px; font-weight: 600; }
+.mcal-names { margin: 12px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; }
+.mcal-d { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 64px; padding: 4px 0 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.mcal-d b { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 18px; font-weight: 600; }
 .mcal-d.today b { color: var(--teal-dark); font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--teal); }
 .mcal-d.on b { background: var(--ink); color: #fff; box-shadow: none; }
 .mcal-d.out { color: var(--faint); cursor: default; }
 .mcal-dots { display: flex; align-items: center; gap: 3px; height: 12px; }
 .mcal-dots i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px #c9ab95; }
 .mcal-dots i.full { background: var(--teal); box-shadow: none; }
-.mcal-people { position: absolute; top: 0; left: calc(50% + 7px); display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--haldi); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 1; }
-.mcal-open { margin-top: 8px; padding: 4px 4px 0; border-top: 1px solid var(--line); }
-.mcal .meal-line { min-height: 64px; }
+.mcal-people { position: absolute; top: 0; left: calc(50% + 8px); display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--haldi); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 1; }
+.mcal-open { margin-top: 10px; padding: 12px 4px 0; border-top: 1px solid var(--line); }
+.mcal .meal-line { min-height: 68px; }
 .mcal-day { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .mcal-day h2 { font-size: 17px; }
 .days-away .tab-link { text-wrap: balance; }
-.days-away { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; }
+.days-away { display: flex; flex-direction: column; align-items: flex-start; margin-top: 14px; }
 .nm-words .tray-btn { margin-top: 10px; }
 .nm-do { position: relative; z-index: 1; }
