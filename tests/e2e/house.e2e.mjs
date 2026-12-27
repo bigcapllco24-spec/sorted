@@ -160,7 +160,9 @@ await sees(priya.getByText("Rekha confirmed"), "Rekha's “Mil gaya” shows her
 await shot(priya, "salary-confirmed", true);
 await btn(priya, "Back").click();
 await priya.waitForURL(/\/house$/);
-ok(true, "and back is House");
+// After the reload above, Safari's engine loads House afresh: the address changes before the page is there.
+await sees(priya.getByText(/^Spent in /), "and back is House");
+await priya.waitForLoadState("load");
 
 // The bottom bar: still there for the first bit of a page, then away and back a little with each bit of scrolling.
 await priya.setViewportSize({ width: 390, height: 480 });
