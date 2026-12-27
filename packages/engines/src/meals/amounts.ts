@@ -45,6 +45,7 @@ export function ingredientAmount(i: Ingredient, people: number, speak: Speak, di
   const grams = (i.grams4 * people) / 4;
   const word = speak(i);
   if (i.item_id === "atta" && dishId && ROTI_DISHES.has(dishId)) return `${Math.max(1, Math.round(grams / GRAMS_PER_ROTI))} roti`;
+  if (i.item_id === "milk") return `${gramsText(grams).replace(/kg$/, "litre").replace(/g$/, "ml")} ${word}`;
   if (i.shelf === "dals" || (i.shelf === "grains" && i.item_id !== "atta")) return `${halves(grams / GRAMS_PER_CUP)} cup ${word}`;
   if (i.counted && i.piece_g) return `${Math.max(1, Math.round(grams / i.piece_g))} ${word}`;
   if (i.shelf === "vegetables" || i.shelf === "dairy" || i.shelf === "meat_fish" || i.shelf === "grains") return `${gramsText(grams)} ${word}`;

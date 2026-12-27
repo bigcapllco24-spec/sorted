@@ -13,8 +13,8 @@ import { useTrail } from "../lib/back";
 import { friendlyError } from "../lib/supabase";
 import { Sign } from "../components/Sign";
 
-/** Everyday sides a family adds to most meals, so nobody has to search for "steamed rice". */
-const STAPLES = ["roti", "plain_rice", "dal_tadka", "jeera_rice", "raita", "green_salad"];
+/** What a family adds to most meals, so nobody has to search for "steamed rice". Each shows at its own meals: chai and coffee at breakfast. */
+const STAPLES = ["chai", "coffee", "roti", "plain_rice", "dal_tadka", "jeera_rice", "raita", "green_salad"];
 const STAPLE_LABEL: Record<string, string> = { roti: "Roti", plain_rice: "Rice", dal_tadka: "Dal", jeera_rice: "Jeera rice", raita: "Raita", green_salad: "Salad" };
 /** Everyday words people type for the staples. */
 const ALIASES: Record<string, string> = { chawal: "steamed rice", chaawal: "steamed rice", rice: "rice", chapati: "roti", chapatti: "roti", phulka: "roti", fulka: "roti", daal: "dal", dahi: "raita" };
@@ -267,7 +267,7 @@ function PickInner({ f, date, meal, drafts }: { f: HomeFacts; date: string; meal
                 ))}
               </div>
             ) : (
-              <p className="muted small">Add roti, rice or dal above, then pick a main below.</p>
+              <p className="muted small">{meal === "breakfast" ? "Add chai or coffee above, then pick a dish below." : "Add roti, rice or dal above, then pick a main below."}</p>
             )}
             {row?.no_cooking && <p className="small muted">Marked as no cooking. Picking a dish undoes that.</p>}
           </div>

@@ -26,6 +26,12 @@ describe("how much to make", () => {
     expect(dishWithAmounts(DISHES.aloo_gobi!, 8, spokenName)).toBe("Aloo gobi: 6 aloo, 2 gobi");
   });
 
+  it("milk by the litre, never by the piece", () => {
+    const milk = (g: number) => ingredientAmount(ing("milk", "Milk", ["doodh"], { shelf: "dairy", grams4: g }), 4, spokenName);
+    expect(milk(500)).toBe("500 ml doodh");
+    expect(milk(2000)).toBe("2 litre doodh");
+  });
+
   it("says nothing it doesn't know", () => {
     expect(dishWithAmounts(DISHES.kadhi!, 4, spokenName)).toBe("Nani's kadhi");
     expect(ingredientAmount(ing("salt", "Salt"), 4, spokenName)).toBeNull();

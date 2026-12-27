@@ -86,6 +86,27 @@ await coming(page).locator(".meal-line").last().click();
 await sees(sheet(page).getByText(/^About \d+ calories, \d+ g protein/), "each planned meal shows calories a plate");
 await shot(page, "meal-calories");
 await page.keyboard.press("Escape");
+// Breakfast: chai and coffee are one tap each, as rice and roti are at lunch, and only there.
+await db.query("update public.links set meals = '{breakfast,lunch,dinner}' where household_id = $1", [home.id]);
+await page.goto(`${APP}/pick/${after.d}/breakfast`);
+await row.first().waitFor();
+await sees(page.getByRole("button", { name: "Chai", exact: true }), "breakfast offers chai");
+ok((await page.getByRole("button", { name: "Roti", exact: true }).count()) === 0, "and not roti");
+await page.waitForTimeout(800);
+for (let left = await page.locator(".picked .chip").count(); left; left--) await page.locator(".picked .chip").first().click();
+await shot(page, "breakfast-nothing-picked");
+await page.getByRole("button", { name: "Coffee", exact: true }).click();
+await sees(page.getByRole("button", { name: "Coffee remove" }), "one tap adds coffee");
+await search.fill("Kanda poha");
+await row.filter({ has: page.getByText("Kanda poha", { exact: true }) }).click();
+await search.fill("");
+await shot(page, "breakfast-coffee");
+await btn(page, /^Save /).click();
+await page.waitForTimeout(1500);
+ok((await db.query("select 1 from public.meals m join public.meal_dishes d on d.meal_id = m.id where m.household_id = $1 and m.date = $2 and m.meal = 'breakfast' and d.dish_id = 'coffee'", [home.id, after.d])).rowCount === 1, "and it is saved");
+await page.goto(`${APP}/meals`);
+await openDate(page, after.d);
+await shot(page, "breakfast-on-meals");
 // This week's food against a budget: what was cooked, costed; the budget is set right there.
 await home.plan(today.d, "lunch", ["palak_paneer", "roti"]);
 await db.query("update public.meals set started_at = now(), cooked_at = now() where household_id = $1 and date = $2 and meal = 'lunch'", [home.id, today.d]);
