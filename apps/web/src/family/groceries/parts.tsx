@@ -2,8 +2,9 @@
 // it, a tile for a wall of three, and a line for a list.
 import { memo, useState, type ReactNode } from "react";
 import { paiseText } from "../../lib/engines";
-import { sized } from "../Zepto";
-import { drawing } from "./drawings";
+import { Ing } from "../../components/Plate";
+import { cutoutOf, produceOf, sized } from "../Zepto";
+import { BagMark } from "../ZeptoBag";
 import type { Pick, Thing } from "./useShop";
 import "../groceries.css";
 import { Sign } from "../../components/Sign";
@@ -22,7 +23,11 @@ export const Next = () => <Sign of="next" weight={2.2} />;
 export const Down = () => <Sign of="down" size={14} weight={2.6} />;
 const Tick = () => <Sign of="tick" weight={2.8} />;
 
+/** A whole aisle, when Zepto has sent no photo yet: one thing off that shelf. */
+const OF_SHELF: Record<string, string> = { dals: "toor_dal", oils: "cooking_oil", masalas: "garam_masala", bakery: "bread" };
+
 export interface Seen {
+  name?: string;
   image?: string | null;
   item_id?: string | null;
   shelf?: string | null;
@@ -40,13 +45,16 @@ export function SheetHead({ title, onClose }: { title: string; onClose: () => vo
   );
 }
 
-/** Zepto's photo when there is one, a drawing when not. */
-export const Photo = memo(function Photo({ image, item_id, shelf, big }: Seen & { big?: boolean }) {
+/** Sorted's own cut-out for vegetables and other loose things, Zepto's photo for anything in a pack, and
+ *  Sorted's dish of it when there is no photo, or a small paper bag when Sorted has never seen it. `real`: always Zepto's photo first, for comparing packs. */
+export const Photo = memo(function Photo({ image, item_id, name, shelf, real, big }: Seen & { big?: boolean; real?: boolean }) {
   const [broken, setBroken] = useState<Record<string, true>>({});
-  const small = image && sized(image, big ? 240 : 120);
-  const src = [small, image].find((s) => s && !broken[s]);
+  const loose = !real && produceOf(item_id);
+  const small = !loose && image && sized(image, big ? 240 : 120);
+  const src = (loose ? [] : [small, image]).find((s) => s && !broken[s]);
   if (src) return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken((b) => ({ ...b, [src]: true }))} />;
-  return <svg viewBox="0 0 100 100" aria-hidden="true" dangerouslySetInnerHTML={{ __html: drawing(item_id, shelf) }} />;
+  const ours = loose || cutoutOf(item_id, name, shelf && !name && !item_id ? OF_SHELF[shelf] : null);
+  return ours ? <Ing id={ours} name={ours} size={big ? 110 : 60} /> : <BagMark />;
 });
 
 export function Steps({ name, n, onSet }: { name: string; n: number; onSet: (n: number) => void }) {
@@ -116,7 +124,7 @@ export function Tile({ t, pick, n, on, onTap, onLook, onSet, onOpen, onNo, onKee
       <button className="g-pic" onClick={dead ? onOpen : (onLook ?? onTap)} disabled={pick.state === "wait" && on === undefined} aria-label={onLook && !dead ? `${t.name}: photo and details` : dead ? `${t.name} is not on Zepto now. See similar` : n || on ? `Take off ${t.name}` : `Add ${t.name}`}>
         <Photo big image={pick.state === "ok" ? pick.p.image : null} item_id={t.item_id} shelf={t.shelf} />
       </button>
-      {t.tag && !n && <span className="g-tag">{t.tag}</span>}
+      {t.tag && !n && <span className="g-tag" data-look-ok="a label on the picture, by design">{t.tag}</span>}
       {onNo && !n && (
         <button className="g-no" onClick={onNo} aria-label={`Say no to ${t.name}`}>
           <Cross />

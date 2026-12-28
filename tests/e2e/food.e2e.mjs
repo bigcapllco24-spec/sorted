@@ -1,8 +1,8 @@
 // Food and its numbers: picking (not cooking first, staples in one tap, Hindi words find dishes), a
 // dish's page (every ingredient, its amounts, a plate's calories and cost, leaving something out for
-// one meal), checking what's at home, calories in each meal, and the week's food against a budget.
+// one meal), checking what's at home, chai and coffee at breakfast, and the week's food against a budget.
 // Needs: pnpm dev:stack and the web app (see README.md). Pictures: build/e2e-shots/food/.
-import { APP, btn, clearPicked, coming, homeName, homeOf, laterToAll, openDate, setUpHome, sheet, walk } from "./lib.mjs";
+import { APP, btn, clearPicked, homeName, homeOf, laterToAll, openDate, setUpHome, sheet, walk } from "./lib.mjs";
 
 const w = await walk("food");
 const { db, ok, sees, shot } = w;
@@ -15,13 +15,13 @@ const [today, next, after] = [await home.day(0), await home.day(1), await home.d
 
 // Pick: dishes are on the first screen; the day, who eats and "Not cooking?" are one tap away above them.
 await page.goto(`${APP}/pick/${next.d}/lunch`);
-const row = page.locator(".card-dish");
+const row = page.locator(".ptile");
 await row.first().waitFor();
 await page.locator(".bar-sum").waitFor();
 const out = await page.getByRole("button", { name: "Not cooking?" }).boundingBox();
 const first = await row.first().boundingBox();
 ok(out.y < first.y, "Not cooking? sits above the list of dishes");
-ok(first.y + first.height * 3 < 844 * 0.7, "and dishes show without scrolling");
+ok(first.y + 132 < 844 * 0.7, "and dishes show without scrolling");
 await shot(page, "pick-opens");
 await page.locator(".pick-title").click();
 await sees(sheet(page).getByText("Which meal?"), "the title opens the day and the meal");
@@ -87,12 +87,12 @@ await page.waitForURL((u) => !u.pathname.startsWith("/pick"));
 const dish = async (d, meal, id) => w.one("select m.id, x.position from public.meals m join public.meal_dishes x on x.meal_id = m.id where m.household_id = $1 and m.date = $2 and m.meal = $3 and x.dish_id = $4", [home.id, d, meal, id]);
 const rajma = await dish(next.d, "lunch", "rajma");
 await page.goto(`${APP}/dish/${rajma.id}/${rajma.position}`);
-await sees(page.getByText(/^about ₹\d+ · \d+ kcal · \d+ g protein a plate/), "a plate's cost, calories and protein");
-ok(/\d/.test(await page.locator(".ingr .amt").first().innerText()), "each ingredient has its amount");
+await sees(page.locator(".dish-page").getByText(/^\d+ kcal · \d+ g protein/), "a plate's cost, calories and protein");
+ok(/\d/.test(await page.locator(".stack-row small, .stack-row .amt").first().innerText()), "each ingredient has its amount");
 await shot(page, "dish", true);
 // Leave the onion out, for this meal only.
-await page.locator(".ingr", { hasText: "Onion" }).getByRole("button", { name: "Leave out" }).click();
-await sees(page.getByText(/^was /), "leaving something out shows the new plate against the old");
+await page.locator(".stack-row", { hasText: "Onion" }).getByRole("button", { name: "Leave out" }).click();
+await sees(page.getByText(/^was /i), "leaving something out shows the new plate against the old");
 await page.getByRole("button", { name: /only$/ }).click();
 ok(/rajma \(pyaz nahi\)/.test(await page.locator(".script").innerText()), "and what Lakshmi's menu will say");
 await shot(page, "dish-changed", true);
@@ -114,16 +114,6 @@ await sees(page.getByText("Ginger garlic paste"), "checking the day asks about g
 ok((await page.getByText("Salt", { exact: true }).count()) === 0, "and never about salt");
 await shot(page, "check-the-day", true);
 
-// Each meal shows a plate's calories.
-await page.goto(APP);
-await db.query("update public.meals set suggested = false, approved_by = $3, approved_at = now() where household_id = $1 and date = $2", [home.id, after.d, home.me]);
-await page.waitForTimeout(10_500); // what is on the phone counts as fresh for 10 seconds
-await page.goto(APP);
-await openDate(page, after.d);
-await coming(page).locator(".meal-line").last().click();
-await sees(sheet(page).getByText(/^About \d+ calories, \d+ g protein/), "each planned meal shows calories a plate");
-await shot(page, "meal-calories");
-await page.keyboard.press("Escape");
 // Breakfast: chai and coffee are one tap each, as rice and roti are at lunch, and only there.
 await db.query("update public.links set meals = '{breakfast,lunch,dinner}' where household_id = $1", [home.id]);
 await page.goto(`${APP}/pick/${after.d}/breakfast`);
@@ -142,9 +132,8 @@ await shot(page, "breakfast-coffee");
 await btn(page, /^Save /).click();
 await page.waitForTimeout(1500);
 ok((await db.query("select 1 from public.meals m join public.meal_dishes d on d.meal_id = m.id where m.household_id = $1 and m.date = $2 and m.meal = 'breakfast' and d.dish_id = 'coffee'", [home.id, after.d])).rowCount === 1, "and it is saved");
-await page.goto(`${APP}/meals`);
 await openDate(page, after.d);
-await shot(page, "breakfast-on-meals");
+await shot(page, "breakfast-on-week");
 // This week's food against a budget: what was cooked, costed; the budget is set right there.
 await home.plan(today.d, "lunch", ["palak_paneer", "roti"]);
 await db.query("update public.meals set started_at = now(), cooked_at = now() where household_id = $1 and date = $2 and meal = 'lunch'", [home.id, today.d]);

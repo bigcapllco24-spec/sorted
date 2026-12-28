@@ -43,7 +43,7 @@ export function CookTray({ f, onCook, onOff }: { f: HomeFacts; onCook: () => voi
   return (
     <section className="tray cook-tray">
       <button className="cook-top" onClick={onCook}>
-        <span className="face chef" aria-hidden="true">
+        <span className="pf-av big" aria-hidden="true">
           {initial(cook)}
         </span>
         <span className="grow stack tight">
@@ -85,7 +85,7 @@ function MonthStrip({ f, s }: { f: HomeFacts; s: CookSchedule }) {
   const words = known && `${worked} day${worked === 1 ? "" : "s"} worked ${from}, ${count("off")} off`;
   return (
     <>
-      <div className="cook-days" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }} aria-hidden="true">
+      <div className="cook-days" aria-hidden="true">
         {days.map((k, i) => (
           <i key={i} className={k} />
         ))}

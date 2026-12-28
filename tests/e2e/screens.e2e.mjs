@@ -1,5 +1,5 @@
 // Every screen on both sides, at phone size: a picture of the top, and one scrolled to the very end,
-// where nothing may sit under the tabs, the strip or a fixed button. No screen has two bars, and none
+// where nothing may sit under the strip or a fixed button. No screen has two bars, and none
 // scrolls sideways; the main ones are also looked at on a small phone, a big one, a tablet and a laptop.
 // Along the way: who is eating and how spicy, holding a blank part for feedback, signing out, and the
 // words for the cook (their / his / her). Problems are listed at the end.
@@ -36,15 +36,12 @@ async function screen(page, name) {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${OUT}/${id}-${name}-end.png` });
-    // The tabs slide away down here; the check below is for when they are back.
-    await page.evaluate(() => document.body.style.removeProperty("--dock-away"));
-    await page.waitForTimeout(350);
   }
   const { bad, bars, wide } = await page.evaluate(() => {
-    const BARS = ".nav, .strip, .bottom-bar, .zp-float, .g-foot";
+    const BARS = ".strip-dock, .dock, .g-foot";
     const up = (q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
     const fixed = up(BARS);
-    const bars = [up(".nav"), up(".bottom-bar"), up(".zp-float")].filter((x) => x.length).length;
+    const bars = [up(".strip-dock"), up(".dock")].filter((x) => x.length).length;
     const wide = document.documentElement.scrollWidth > window.innerWidth + 1;
     if (!fixed.length) return { bad: null, bars, wide };
     const top = Math.min(...fixed.map((r) => r.top));
@@ -58,7 +55,7 @@ async function screen(page, name) {
     return { bad: worst && { ...worst, top: Math.round(top) }, bars, wide };
   });
   await w.look(page, name, []);
-  if (bars > 1) problems.push(`${name}: two bars at the bottom, the tabs and a fixed button`);
+  if (bars > 1) problems.push(`${name}: two bars at the bottom, the strip and a fixed button`);
   if (wide) problems.push(`${name}: wider than the screen, it scrolls sideways`);
   if (bad) problems.push(`${name}: "${bad.text}" ends at ${bad.bottom}px, under a bar that starts at ${bad.top}px`);
   console.log(`${bad || wide || bars > 1 ? "XX" : "ok"}: ${name}`);
@@ -84,7 +81,7 @@ await db.query("update public.cooks set upi_id = 'sunita@okaxis' where id in (se
 
 // Picking: tonight's food, who is eating and how spicy.
 await page.goto(`${APP}/pick/${today.d}/dinner`);
-await page.locator(".card-dish").first().waitFor();
+await page.locator(".ptile").first().waitFor();
 await screen(page, "pick");
 await page.getByRole("button", { name: "Roti", exact: true }).click();
 await page.getByRole("button", { name: "Rice", exact: true }).click();
@@ -107,11 +104,11 @@ await page.waitForURL((u) => !u.pathname.startsWith("/pick"));
 const saved = await w.one("select spice, private.people_for(household_id, date, meal) as people from public.meals where household_id = $1 and date = $2 and meal = 'dinner'", [home.id, today.d]);
 check(saved?.spice === "mild" && saved?.people === 5, `spice and people are saved: ${JSON.stringify(saved)}`);
 await page.goto(`${APP}/check/${today.d}`);
-await page.locator(".needs-list .item").first().waitFor();
+await page.locator(".stack-row").first().waitFor();
 await screen(page, "check-day");
 await page.goto(`${APP}/tomorrow/${next.d}`);
 await screen(page, "approve");
-await btn(page.locator(".bottom-bar"), /^Approve /).click();
+await btn(page.locator(".dock"), /^Approve /).click();
 await page.waitForURL((u) => !/^\/tomorrow\/[\d-]+$/.test(u.pathname));
 await page.goto(`${APP}/tomorrow/${next.d}/needs`);
 await page.getByText("What's at home?").waitFor();
@@ -119,14 +116,14 @@ await screen(page, "what-it-needs");
 await home.as("select public.add_to_list($1, $2)", [home.id, JSON.stringify([{ item_id: "onion", name: "Onion" }, { item_id: "paneer", name: "Paneer" }])]);
 const dish = await w.one("select id from public.meals where household_id = $1 and date = $2 and meal = 'lunch'", [home.id, next.d]);
 
-const ROUTES = [["/", "meals"], ["/groceries", "groceries"], ["/groceries?find=", "groceries-search"], ["/house", "house"], ["/at-home", "at-home"], ["/list", "list"], ["/zepto", "zepto-connect"], ["/money", "salary"], ["/settings", "you"], ["/settings/cook", "edit-cook"], ["/setup/taste?edit", "taste"], ["/start-cook", "show-the-cook"], ["/tour", "how-sorted-works"], [`/dish/${dish.id}/0`, "dish"]];
+const ROUTES = [["/", "today"], ["/more", "more"], ["/week", "week"], [`/find/${next.d}/lunch`, "find"], [`/order/${next.d}/lunch`, "order"], ["/groceries", "groceries"], ["/groceries?find=", "groceries-search"], ["/house", "house"], ["/at-home", "at-home"], ["/list", "list"], ["/zepto", "zepto-connect"], ["/money", "salary"], ["/settings", "you"], ["/settings/cook", "edit-cook"], ["/setup/taste?edit", "taste"], ["/start-cook", "show-the-cook"], ["/tour", "how-sorted-works"], [`/dish/${dish.id}/0`, "dish"]];
 await page.goto(APP);
 await page.evaluate(() => localStorage.setItem("sorted-zepto-guide-seen", "1"));
 for (const [path, name] of ROUTES) {
   await page.goto(APP + path);
   await screen(page, name);
 }
-await sizes(page, [["/", "meals"], ["/groceries", "groceries"], ["/house", "house"], ["/at-home", "at-home"], ["/money", "salary"], ["/settings", "you"], [`/pick/${next.d}/lunch`, "pick"]]);
+await sizes(page, [["/", "today"], ["/more", "more"], ["/week", "week"], ["/groceries", "groceries"], ["/house", "house"], ["/at-home", "at-home"], ["/money", "salary"], ["/settings", "you"], [`/pick/${next.d}/lunch`, "pick"]]);
 
 // Signing out asks first.
 await page.goto(`${APP}/settings`);
@@ -137,28 +134,28 @@ await sheet(page).waitFor({ state: "detached" });
 check(page.url() === `${APP}/settings`, "Stay keeps you signed in, on the same page");
 
 // Feedback: holding a blank part of the screen for three seconds opens the pop-up; a short press, or
-// holding a tab, does not.
+// holding a button, does not.
 const hold = async (x, y, ms) => {
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.waitForTimeout(ms);
 };
 const popup = page.getByRole("heading", { name: "Tell us what you think" });
-const meals = async () => {
+const front = async () => {
   await page.goto(APP);
-  await page.locator(".next-meal").waitFor();
+  await page.locator(".today").waitFor();
   await page.waitForTimeout(600);
 };
-await meals();
+await front();
 await hold(4, 400, 1000);
 await page.mouse.up();
 await page.waitForTimeout(2500);
 check(!(await popup.isVisible()), "a one-second press doesn't open feedback");
-const tabBar = await page.locator(".nav a").first().boundingBox();
+const tabBar = await page.getByRole("link", { name: /^More/ }).first().boundingBox();
 await hold(tabBar.x + 20, tabBar.y + 20, 3300);
-check(!(await popup.isVisible()), "nor does holding a tab");
+check(!(await popup.isVisible()), "nor does holding a button");
 await page.mouse.up();
-await meals();
+await front();
 await hold(4, 400, 1500);
 await page.screenshot({ path: `${OUT}/feedback-1-keep-holding.png` });
 await page.waitForTimeout(1900);
@@ -211,14 +208,14 @@ const cook = await w.phone();
 await cook.goto(`${APP}/cook`);
 await screen(cook, "cook-login");
 await cook.goto(cookSays(number, "Login").match(/http\S+#cook-login=[0-9a-f]+/)[0]);
-await cook.locator("a.card.job").first().waitFor(); // her day; "Namaste ji" is on the sign-in page too
+await cook.locator("a.aaj-plate, a.cook-meal").first().waitFor(); // her day; "Namaste ji" is on the sign-in page too
 for (const [path, name] of [["/cook", "cook-aaj"], ["/cook/kal", "cook-kal"], ["/cook/ghar", "cook-mere-ghar"], ["/cook/hisaab", "cook-hisaab"], ["/cook/settings", "cook-settings"], ["/cook/leave", "cook-leave"]]) {
   await cook.goto(APP + path);
   await screen(cook, name);
 }
 await sizes(cook, [["/cook", "cook-aaj"], ["/cook/hisaab", "cook-hisaab"]]);
 await cook.goto(`${APP}/cook`);
-await cook.locator("a.card.job").first().click();
+await cook.locator("a.aaj-plate, a.cook-meal").first().click();
 await screen(cook, "cook-meal");
 
 if (problems.length) {

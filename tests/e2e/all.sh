@@ -62,18 +62,19 @@ for try in 1 2; do
 done
 [ -n "$zepto_ok" ] || failed+=(zepto)
 run looks screens
-run calendar plates
+run calendar
 run house new-version
 if [ "$BROWSER" = chromium ]; then
-  run meals back
-  run meals-days
+  run home week
+  run day-cards family
+  run dish-ingredients setup-story
+  run pilot back
   run food approve-food
   run cook open-on-home
 fi
 # It copies and pastes as a person would, which only Chrome lets a script do.
 if [ "$BROWSER" = chromium ]; then
-  stack ZEPTO_PASTE=1
-  run zepto-connect
+  for t in zepto-connect zepto-guide first-day; do stack ZEPTO_PASTE=1; run "$t"; done
 fi
 stack ZEPTO_FREE_FROM=199
 run zepto-delivery

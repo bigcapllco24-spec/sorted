@@ -6,6 +6,7 @@ import { useLocation } from "react-router-dom";
 import { ErrorNote, Sheet, useToast } from "../components/ui";
 import { rpc } from "../lib/data";
 import { friendlyError } from "../lib/supabase";
+import "./start.css";
 import { canRecord, isSilent, startRecording, toBase64, type Recorder } from "../lib/voice";
 import { wavSeconds } from "../../../../packages/engines/src/voice/wav.ts";
 
@@ -15,7 +16,7 @@ const MOVE_PX = 12;
 /** The longest voice note. The database allows this and no more. */
 const MAX_SECONDS = 60;
 /** Things that have their own job when pressed: holding these never opens feedback. */
-const BUSY = "a, button, input, textarea, select, label, summary, [role=button], [role=dialog], .sheet-back, .nav, .bottom-bar, .toast";
+const BUSY = "a, button, input, textarea, select, label, summary, [role=button], [role=dialog], .sheet-back, .nav, .bottom-bar, .dock, .toast";
 const OPEN_EVENT = "sorted-feedback";
 
 /** Opens the feedback pop-up from anywhere, like the link in Settings. */
@@ -135,45 +136,47 @@ function FeedbackSheet({ open, onClose, householdId, screen }: { open: boolean; 
     <>
       {open && (
         <Sheet onClose={onClose}>
-          <h3>Tell us what you think</h3>
-          <p className="small muted" id="fb-about">
+          <h3 className="fb-h">Tell us what you think</h3>
+          <p className="hl-sub fb-sub" id="fb-about">
             About this screen or anything else. It goes to the Sorted team, not to your family or your cook.
           </p>
           {typing ? (
-            <textarea id="fb" className="input" rows={4} maxLength={2000} autoFocus aria-label="Your feedback" aria-describedby="fb-about" placeholder="What's working, what's confusing, what's missing…" value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea id="fb" className="input fb-text" rows={5} maxLength={2000} autoFocus aria-label="Your feedback" aria-describedby="fb-about" placeholder="What's working, what's confusing, what's missing…" value={text} onChange={(e) => setText(e.target.value)} />
           ) : (
             <VoiceNote voice={voice} onVoice={(wav) => !cancelled.current && setVoice(wav)} onRecording={setRecording} onError={setError} disabled={busy} />
           )}
           <ErrorNote error={error} />
-          {(typing || voice) && (
-            <button className="btn" disabled={busy || (typing && !text.trim())} onClick={send}>
-              {busy ? "Sending…" : typing ? "Send feedback" : "Send voice note"}
-            </button>
-          )}
-          {!recording && canRecord() && (
+          <div className="fb-foot">
+            {(typing || voice) && (
+              <button className="btn" disabled={busy || (typing && !text.trim())} onClick={send}>
+                {busy ? "Sending…" : typing ? "Send feedback" : "Send voice note"}
+              </button>
+            )}
+            {!recording && canRecord() && (
+              <button
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setTyping(!typing);
+                }}
+              >
+                {typing ? "Record a voice note instead" : "Type instead"}
+              </button>
+            )}
             <button
-              className="btn secondary"
+              className="btn ghost"
               disabled={busy}
               onClick={() => {
+                cancelled.current = true;
+                setVoice(null);
                 setError(null);
-                setTyping(!typing);
+                onClose();
               }}
             >
-              {typing ? "Record a voice note instead" : "Type instead"}
+              Cancel
             </button>
-          )}
-          <button
-            className="btn ghost"
-            disabled={busy}
-            onClick={() => {
-              cancelled.current = true;
-              setVoice(null);
-              setError(null);
-              onClose();
-            }}
-          >
-            Cancel
-          </button>
+          </div>
         </Sheet>
       )}
       {toast.node}

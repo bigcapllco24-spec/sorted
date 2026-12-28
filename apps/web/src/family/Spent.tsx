@@ -1,11 +1,12 @@
-// What the home spent this month, and who paid: real payments, never an estimate. Nobody owes
-// anybody here; it only shows who paid.
+// What the home spent this month, and who paid: real payments, never an estimate. The equal split of
+// the Zepto groceries is its own part of House (GrocerySpend in Zepto.tsx).
 import { useState } from "react";
 import { Chip, ErrorNote, RowLink } from "../components/ui";
 import { ist, monthName, rupeesText, type HomeFacts, type SpendPayment } from "../lib/engines";
 import { WHAT_WORDS, amountTyped, paymentWords, useRefreshSpend, useSpend, wholeRupees } from "../lib/spend";
 import { useZepto } from "../lib/zepto";
 import { capital, cookOf, useRun } from "./common";
+import "./today.css";
 
 const dayWords = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -21,7 +22,7 @@ export function Spent({ f, onAll, onPayer }: { f: HomeFacts; onAll: () => void; 
   const most = Math.max(1, ...people.map((p) => p.total_inr)) * 1.02;
   return (
     <section aria-busy={!s}>
-      <div className="tab-sec" style={{ marginTop: 14 }}>
+      <div className="tab-sec">
         <h2>Spent in {month}</h2>
         <button className="tab-link" onClick={onAll}>
           All payments

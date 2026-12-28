@@ -8,7 +8,7 @@ const LOOK_EVERY = 10 * 60_000;
 const LOOK_AGAIN = 30_000;
 const QUIET = 2_000;
 
-const MAIN = ["/", "/groceries", "/house", "/cook"];
+const MAIN = ["/", "/more", "/week", "/groceries", "/house", "/cook"];
 
 function canReload(touched: number): boolean {
   if (document.visibilityState === "visible" && Date.now() - touched < QUIET) return false;

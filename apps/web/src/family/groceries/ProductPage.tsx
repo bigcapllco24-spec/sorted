@@ -165,10 +165,20 @@ function Pics({ p, dim, item_id, shelf }: { p: EditProduct; dim: boolean; item_i
           pics.map((u, i) => {
             const small = sized(u, 720);
             const src = broken[small] ? u : small;
-            return <img key={u} src={src} alt={i ? "" : p.name} loading={i ? "lazy" : undefined} onError={() => setBroken((b) => ({ ...b, [src]: true }))} />;
+            return (
+              <span key={u}>
+                <span className="g-dish">
+                  <img src={src} alt={i ? "" : p.name} loading={i ? "lazy" : undefined} onError={() => setBroken((b) => ({ ...b, [src]: true }))} />
+                </span>
+              </span>
+            );
           })
         ) : (
-          <Photo item_id={item_id} shelf={shelf} />
+          <span>
+            <span className="g-dish">
+              <Photo big item_id={item_id} name={p.name} shelf={shelf} />
+            </span>
+          </span>
         )}
       </div>
       {pics.length > 1 && (

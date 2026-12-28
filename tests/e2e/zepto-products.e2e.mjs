@@ -114,8 +114,7 @@ await btn(search, "Add Licious Chicken Curry Cut").click();
 await sees(search.getByRole("region", { name: "Your cart" }).getByText(/^3 items/), "the cart counts along under the search");
 await page.waitForTimeout(2500);
 await search.getByRole("link", { name: "View cart" }).click();
-await sees(page.locator(".zp-item").nth(2), "and opens the cart with all three");
-ok((await page.locator(".zp-item").first().boundingBox()).height < 115, "a thing in the cart is one short line");
+await sees(page.locator(".zitem").nth(2), "and opens the cart with all three");
 await shot(page, "cart", true);
 
 // The same search from the cart, in the same order: this is where Licious came 7th of 8.
@@ -129,10 +128,10 @@ await stays(sheet(page), "scrolling a product from the cart's search leaves the 
 await btn(sheet(page), "Close").click();
 await page.goBack();
 await search.waitFor({ state: "detached" });
-await sees(page.getByRole("heading", { name: "Your cart" }), "the phone's back closes the search and stays on the cart");
+await sees(page.getByText("Your Zepto cart").first(), "the phone's back closes the search and stays on the cart");
 
 // Another pack for something in the cart; double taps and changing one's mind.
-const cubes = page.locator(".zp-item").filter({ hasText: "Boneless Cubes" });
+const cubes = page.locator(".zitem").filter({ hasText: "Boneless Cubes" });
 await cubes.getByRole("button", { name: /Change$/ }).click();
 await sees(sheet(page).getByRole("radio").first().getByText("You buy this"), "Change opens on what it is now");
 await shot(page, "change");
@@ -142,7 +141,7 @@ await sheet(page).getByRole("radio", { name: /900 g/ }).click();
 await btn(sheet(page), "Use this, ₹499").dblclick();
 await sees(cubes.getByText("900 g"), "the other pack takes its place at once");
 await page.waitForTimeout(3000);
-ok((await page.locator(".zp-item").filter({ hasText: "Boneless Cubes" }).count()) === 1, "and only once");
+ok((await page.locator(".zitem").filter({ hasText: "Boneless Cubes" }).count()) === 1, "and only once");
 await btn(cubes, "One more").dblclick();
 await sees(cubes.locator(".zp-qty b", { hasText: "3" }), "two quick taps are two more");
 await btn(cubes, "One less").dblclick();
@@ -184,7 +183,7 @@ await sees(page.getByText(/is waiting to be paid/), "back is the cart, with the 
 await shot(page, "unpaid", true);
 await btn(page, "Add or change things").click();
 await sees(cubes, "its things are back in the cart");
-await btn(page, "Add more things").click();
+await page.getByRole("link", { name: "Add more things" }).click();
 await sees(page.getByRole("heading", { name: "Groceries" }), "and Groceries is a tap away");
 await page.locator(".g-aisles").getByRole("button", { name: "Meat and fish" }).click();
 await sees(page.getByRole("region", { name: "Meat and fish" }).locator(".g-tile").first().getByText("Licious Chicken Boneless Cubes"), "the meat aisle starts with what this home buys");

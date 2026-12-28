@@ -19,7 +19,7 @@ export function ProductTile({ shop, p, item, shelf, onOpen }: { shop: Shop; p: S
   return (
     <div className={`g-tile${p.inStock ? "" : " out"}${shop.cart.qty(p.variantId) ? " on" : ""}`}>
       <button className="g-pic" onClick={() => onOpen(p)} aria-label={`${p.name}: photo and details`}>
-        <Photo big image={p.image} item_id={item} shelf={shelf} />
+        <Photo real big image={p.image} item_id={item} name={p.name} shelf={shelf} />
       </button>
       <span className="g-ctl">
         <Count shop={shop} p={p} />
@@ -36,7 +36,7 @@ export function ProductLine({ shop, p, item, onOpen }: { shop: Shop; p: ShopProd
     <div className="g-row g-prod">
       <button className="g-open" onClick={() => onOpen(p)} aria-label={`${p.name}: photo and details`}>
         <span className={`g-ph${p.inStock ? "" : " dim"}`}>
-          <Photo image={p.image} item_id={item} />
+          <Photo real image={p.image} item_id={item} name={p.name} />
         </span>
         <span className="g-t">
           <b>{p.name}</b>

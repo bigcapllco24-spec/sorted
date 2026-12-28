@@ -1,13 +1,14 @@
-// The calendar on Meals, folding like Google Calendar's: two weeks of days, all
+// The calendar on Week, folding like Google Calendar's: two weeks of days, all
 // the days ahead when its name is tapped. "Add" puts something on any day.
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AwayForm, CALENDAR_DAYS } from "./Eating";
-import { Chip, Icon, RowLink, Sheet } from "../components/ui";
+import { Sign } from "../components/Sign";
+import { Chip, RowLink, Sheet } from "../components/ui";
 import { addDays, askCookedAt, dayLabel, isCookDay, mealCard, mealsOfDay, mealWord, peopleFor, shortDay, weekStart, type HomeFacts, type Meal } from "../lib/engines";
 
-/** Where the calendar was left, so coming back from a dish finds it there. */
-export const restingDay: { date: string | null; open: boolean } = { date: null, open: false };
+/** Whether the whole month was open, so coming back from a dish finds it that way. */
+const left = { open: false };
 
 const monthOf = (d: string, month: "long" | "short" = "long") => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { month, timeZone: "UTC" });
 const isPlanned = (m: { dishes: unknown[]; no_cooking?: unknown }) => m.dishes.length > 0 || !!m.no_cooking;
@@ -19,7 +20,7 @@ export function otherPeople(f: HomeFacts, date: string): number | null {
 }
 
 export function Calendar({ f, day, today, onDay, onAdd }: { f: HomeFacts; day: string | null; today: string; onDay: (d: string) => void; onAdd: () => void }) {
-  const [open, setOpen] = useState(restingDay.open);
+  const [open, setOpen] = useState(left.open);
   const last = addDays(today, CALENDAR_DAYS - 1);
   const weeks: string[] = [];
   for (let w = weekStart(today); w <= last; w = addDays(w, 7)) weeks.push(w);
@@ -29,14 +30,14 @@ export function Calendar({ f, day, today, onDay, onAdd }: { f: HomeFacts; day: s
   return (
     <section className="mcal">
       <div className="mcal-top">
-        <button className="mcal-month" aria-expanded={open} aria-label={`${month}, ${open ? "show two weeks" : "show the whole month"}`} onClick={() => setOpen((restingDay.open = !open))}>
+        <button className="mcal-month" aria-expanded={open} aria-label={`${month}, ${open ? "show two weeks" : "show the whole month"}`} onClick={() => setOpen((left.open = !open))}>
           {month}
           <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" className={open ? "up" : undefined}>
             <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
         <button className="mcal-add" onClick={onAdd}>
-          <Icon name="plus" /> Add
+          <Sign of="plus" size={16} /> Add
         </button>
       </div>
       <div className="mcal-names" aria-hidden="true">

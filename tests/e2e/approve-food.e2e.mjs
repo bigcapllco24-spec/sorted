@@ -1,8 +1,8 @@
 // Pick first, then Approve: Priya picks the first day's lunch and dinner and approves the day, what it
-// needs goes on the list, and Groceries counts it. The next day is approved as Sorted suggested it.
+// needs goes on the list. The next day is approved as Sorted suggested it.
 // Rahul joins and asks to change a meal Priya approved; Priya allows it, then keeps the next one as it is.
 // Needs: pnpm dev:stack and the web app (see README.md). Pictures: build/e2e-shots/approve-food/.
-import { APP, ask, asks, btn, clockAt, coming, homeName, homeOf, laterToAll, openDate, setUpHome, sheet, strip, walk } from "./lib.mjs";
+import { APP, approveLink, btn, clockAt, coming, homeName, homeOf, laterToAll, openDate, setUpHome, sheet, waiting, walk } from "./lib.mjs";
 
 const w = await walk("approve-food");
 const { bug, db, ok, sees, shot } = w;
@@ -14,19 +14,20 @@ await setUpHome(priya, { home: HOME });
 await laterToAll(priya);
 const home = await homeOf(w, HOME);
 const [first, second] = [await home.day(1), await home.day(2)];
-const main = (page) => page.locator(".bottom-bar .btn").first();
+const main = (page) => page.locator(".dock .btn").first();
 const approved = async (d) => (await w.one("select count(*)::int as n from public.meals where household_id = $1 and date = $2 and approved_by = $3", [home.id, d, home.me])).n;
 
 // The first day: lunch, then dinner, then Approve; picking alone never approves.
-await coming(priya).getByRole("link", { name: `Approve ${first.name}` }).click();
-await sees(priya.getByText(`Approve ${first.name}?`), "the first day's Approve is on Meals");
+await openDate(priya, first.d);
+await approveLink(priya, first.d).click();
+await sees(priya.getByText(`Approve ${first.name}?`), "the first day's Approve is on This week");
 await priya.getByRole("link", { name: "Change", exact: true }).first().click();
 await priya.waitForURL(/\/pick\/.*lunch$/);
 await priya.locator(".bar-sum").waitFor();
 await priya.getByRole("button", { name: "Raita", exact: true }).click();
 await main(priya).click();
 await priya.waitForURL(/\/tomorrow\/[\d-]+$/);
-await sees(priya.locator(".tdish", { hasText: "Raita" }), "Change on one meal comes back to Approve with the change on it");
+await sees(priya.locator(".ap-meal", { hasText: "Raita" }), "Change on one meal comes back to Approve with the change on it");
 await priya.goto(`${APP}/pick/${first.d}/lunch?flow=1`); // the calendar's "Pick lunch"
 await priya.locator(".bar-sum").waitFor();
 await shot(priya, "pick-lunch");
@@ -50,32 +51,34 @@ await main(priya).click();
 await priya.waitForURL(/needs$/);
 ok((await approved(first.d)) === 2, "Approve approves both meals, by Priya");
 await sees(priya.getByText("What's at home?"), "then what the day needs, to tick what is at home");
-const needs = priya.locator(".needs-list .item");
+const needs = priya.locator(".stack-row");
 const things = await needs.count();
 await needs.first().getByRole("button", { name: "Have" }).click();
-ok((await main(priya).innerText()) === `Add ${things - 1} to the cart`, "Have takes a thing out");
+ok((await main(priya).innerText()) === `Add ${things - 1} to the list`, "Have takes a thing out");
 await shot(priya, "what-is-at-home", true);
 await main(priya).click();
 await priya.waitForURL(`${APP}/`);
 ok((await w.one("select count(*)::int as n from public.shopping_items where household_id = $1 and bought_at is null", [home.id])).n === things - 1, "the rest is on the list");
 
 // The second day, as Sorted suggested it: no picking.
-ok((await priya.locator(".nav a", { hasText: "Groceries" }).innerText()).includes(String(things - 1)), "and Groceries says how many");
-await coming(priya).getByRole("link", { name: `Approve ${second.name}` }).click();
+await openDate(priya, second.d);
+await approveLink(priya, second.d).click();
 await sees(priya.getByText("Sorted's idea").first(), "the second day says it is Sorted's idea");
 await shot(priya, "approve-cook-checks", true);
 await sees(btn(priya, /^See all \d+ ingredients\s*Rekha will check them/), "and that Rekha will check what it needs");
 await btn(priya, /^See all/).click();
 await sees(sheet(priya).getByText(/^Rekha will check these at home .+\. You'll only be asked about what's missing\.$/), "the list says so too");
-ok((await sheet(priya).locator(".item").count()) > 4, "with each ingredient");
+ok((await sheet(priya).locator(".stack-row").count()) > 4, "with each ingredient");
 await shot(priya, "ingredients-cook-checks");
 await btn(sheet(priya), "Done").click();
 await priya.waitForTimeout(500);
 await main(priya).click();
 await sees(priya.getByText(new RegExp(`${second.name} approved\\. Rekha will check the ingredients`)), "Rekha comes before then, so Rekha checks it: nothing more to do");
-await priya.waitForURL(`${APP}/`);
+await priya.waitForURL(`${APP}/week?d=${second.d}`);
 ok((await approved(second.d)) === 2, "approved as it is, in one tap");
-ok((await coming(priya).getByRole("link", { name: /^Approve/ }).count()) === 0, "and neither day asks for anything");
+await priya.goto(`${APP}/week`);
+await coming(priya).getByText("Approved by Priya").nth(1).waitFor();
+ok((await approveLink(priya, first.d).count()) + (await approveLink(priya, second.d).count()) === 0, "and neither day asks for anything");
 await shot(priya, "both-approved", true);
 
 // Rahul joins with the house code; Priya lets them in (see house.e2e.mjs for that part).
@@ -91,8 +94,8 @@ const askFor = async (typed) => {
   await rahul.goto(`${APP}/pick/${second.d}/dinner`);
   await rahul.locator(".bar-sum").waitFor();
   await rahul.getByPlaceholder(/Search dishes/).fill(typed);
-  const row = rahul.locator(".card-dish[aria-pressed=false]").first();
-  const name = await row.locator(".name").innerText();
+  const row = rahul.locator(".ptile[aria-pressed=false]").first();
+  const name = await row.locator("b").innerText();
   await row.click();
   return name;
 };
@@ -105,18 +108,19 @@ await sees(rahul.getByText(/Asked Priya\. .* changes once Priya says yes/), "the
 await rahul.goto(APP);
 await laterToAll(rahul);
 await openDate(rahul, second.d);
-await sees(coming(rahul).getByText(/asked Priya for/), "the day shows Rahul it is waiting");
+await sees(coming(rahul).getByText(/Waiting for Priya to OK/), "the day shows Rahul it is waiting");
 await shot(rahul, "rahul-waiting", true);
 ok((await dinner()).join() === was.join(), "the approved dinner has not changed yet");
 
 // Priya sees the request, and allows it.
 await priya.reload();
-await priya.locator(".next-meal").waitFor();
+await priya.locator(".today").waitFor();
 const open = async () => {
-  await btn(await ask(priya, "Rahul wants a change"), /^(?!Show the next)/).click();
+  await (await waiting(priya, "Rahul wants a change")).getByRole("button", { name: "See" }).click();
   await btn(sheet(priya), "Allow the change").waitFor();
 };
-ok((await ask(priya, "Rahul wants a change")) && (await asks(priya))[0] === "Rahul wants a change", "Rahul's request is first in Priya's strip");
+await waiting(priya, "Rahul wants a change");
+ok(/Rahul wants a change/.test(await priya.locator(".more-ask").first().innerText()), "Rahul's request is first among what waits for Priya");
 await open();
 await shot(priya, "priya-is-asked");
 await btn(sheet(priya), "Allow the change").click();
@@ -131,10 +135,10 @@ const again = await askFor("rajma");
 await btn(rahul, "Ask Priya").click();
 await rahul.getByText(/Asked Priya\./).waitFor();
 await priya.goto(APP);
-await priya.locator(".next-meal").waitFor();
+await priya.locator(".today").waitFor();
 await open();
 await btn(sheet(priya), /^Keep /).click();
 bug(await says(/^Kept /), "keeping the meal says it is kept");
 ok((await dinner()).join() === now.join() && !now.includes(again), "and it does");
-ok((await strip(priya).getByText("Rahul wants a change").count()) === 0, "nothing is left to answer");
+ok((await priya.locator(".more-ask", { hasText: "Rahul wants a change" }).count()) === 0, "nothing is left to answer");
 await w.done();

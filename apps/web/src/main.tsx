@@ -10,7 +10,8 @@ import { SessionProvider } from "./lib/session";
 import { healStuckViewport } from "./lib/iosViewport";
 import { keepFresh } from "./lib/freshApp";
 import "./styles.css";
-import "./tabs.css";
+import "./cutout.css";
+import "./pieces.css";
 
 keepFresh();
 healStuckViewport();

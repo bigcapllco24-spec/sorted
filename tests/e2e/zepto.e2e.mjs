@@ -3,7 +3,7 @@
 // quantities, what Sorted added), Zepto's bill, paying, and an order left unpaid.
 // Needs: a freshly started dev stack (the stand-in has one account and one cart) and the web app, see
 // README.md. SCREEN="320x568" runs the same taps on another size. Pictures: build/e2e-shots/zepto/.
-import { API, APP, PHONE, ask, btn, cookSays, homeName, homeOf, laterToAll, setUpHome, sheet, strip, tab, walk } from "./lib.mjs";
+import { API, APP, PHONE, btn, cookSays, homeName, homeOf, laterToAll, setUpHome, sheet, strip, tab, walk } from "./lib.mjs";
 
 const [width, height] = (process.env.SCREEN ?? "390x844").split("x").map(Number);
 const w = await walk("zepto", { phone: { ...PHONE, viewport: { width, height } } });
@@ -12,7 +12,7 @@ const page = await w.phone();
 page.on("dialog", (d) => d.accept());
 const see = (text, what) => sees(page.getByText(text), what);
 const count = (name) => page.getByRole("group", { name: `How many ${name}`, exact: true });
-/** The strip above Groceries: what is in the cart, and what it costs. */
+/** The bar at the bottom of Groceries: what is in the cart, and what it costs. */
 const cartSays = async (words) => {
   await strip(page).getByText(words).first().waitFor();
   ok(true, `the strip says ${words}`);
@@ -129,11 +129,11 @@ await page.waitForTimeout(2500); // the change reaches Zepto's cart
 
 // The cart. What was in the real Zepto cart before shows here, ahead of any bill.
 await page.goto(`${APP}/zepto`);
-await sees(page.getByRole("heading", { name: "Your cart" }), "the cart opens");
+await sees(page.getByText("Your Zepto cart").first(), "the cart opens");
 await sees(page.getByRole("region", { name: "Left in your Zepto cart" }).getByText("Chips").first(), "what is left in the real Zepto cart from before is named (no Chips? start a fresh dev stack)");
 await shot(page, "cart-leftovers", true);
 await btn(page, "Build cart from my list").click();
-await sees(page.locator(".zp-item").nth(2), "the list goes in the cart in one tap");
+await sees(page.locator(".zitem").nth(2), "the list goes in the cart in one tap");
 ok((await btn(page, /more from your list$/).count()) === 0, "all of the list is in it");
 await shot(page, "cart-filled", true);
 // What Sorted adds by itself is called out as not the person's own, with a way to undo it.
@@ -150,7 +150,7 @@ await page.waitForTimeout(10_500);
 
 // Change a brand, and always buy it.
 await page.goto(`${APP}/zepto`);
-const tomato = page.locator(".zp-item").filter({ hasText: "Tomato" });
+const tomato = page.locator(".zitem").filter({ hasText: "Tomato" });
 await tomato.getByRole("button", { name: /^Remove / }).click();
 await sees(btn(page, "Add 1 more from your list"), "with something taken out, the cart offers it back from the list");
 await btn(page, "Undo").click();
@@ -161,8 +161,8 @@ await sheet(page).getByRole("radio", { name: /Amul Fresh Paneer/ }).click();
 await page.getByRole("switch", { name: "Always buy this one" }).click();
 await shot(page, "brands", true);
 await btn(page, "Use this, ₹95").click();
-await see("Items on Zepto", "back in the cart");
-await sees(page.locator(".zp-item").getByText("Amul Fresh Paneer"), "with the brand picked");
+await see(/In your cart · 3/i, "back in the cart");
+await sees(page.locator(".zitem").getByText("Amul Fresh Paneer"), "with the brand picked");
 await page.waitForTimeout(3000);
 ok((await db.query("select 1 from public.zepto_usuals where household_id = $1 and variant_id = 'v-paneer-amul'", [home.id])).rowCount > 0, "and it is the one bought from now on");
 // The cart opens the same search as Groceries, which adds nothing until a plus is tapped.
@@ -172,9 +172,9 @@ await sees(found.first().getByText("Milky Mist Paneer"), "a search from the cart
 await shot(page, "cart-search");
 await btn(page.getByRole("region", { name: "Your cart" }), "View cart").click();
 await page.getByRole("region", { name: "Search" }).waitFor({ state: "detached" });
-ok((await page.locator(".zp-item").count()) === 3, "looking has added nothing");
+ok((await page.locator(".zitem").count()) === 3, "looking has added nothing");
 // One more; out, with Undo; and the list can put it back.
-const onion = page.locator(".zp-item").filter({ hasText: "Onion" });
+const onion = page.locator(".zitem").filter({ hasText: "Onion" });
 await onion.getByRole("button", { name: "One more" }).click();
 await sees(onion.locator(".zp-qty b", { hasText: "2" }), "one tap for one more");
 await onion.getByRole("button", { name: "One less" }).click();
@@ -255,7 +255,7 @@ await sees(strip(page).getByText(/^Paid ₹/), "Groceries says it is paid and on
 await tab(page, "House");
 await btn(page, "All payments").click();
 await btn(sheet(page), /^Zepto orders/).click();
-await sees(sheet(page).getByText("This month on Zepto, through Sorted"), "House keeps what was in each order");
+await sees(sheet(page).getByText("Zepto orders").first(), "House keeps what was in each order");
 await sees(sheet(page).getByText(/Amul Fresh Paneer/), "with the names");
 await shot(page, "house-zepto-orders");
 await page.keyboard.press("Escape");
@@ -265,11 +265,9 @@ cookSays(number, HOME);
 cookSays(number, "Haan");
 cookSays(number, "gobi khatam hai");
 cookSays(number, "Haan"); // the bot reads it back first
-await page.goto(APP);
-await page.locator(".next-meal").waitFor();
 await page.waitForTimeout(10_500);
-await page.reload();
-await ask(page, /^Rekha asked for/);
+await page.goto(`${APP}/more`);
+await sees(page.locator(".more-ask").getByText(/^Rekha asked for/), "More says the cook asked for something");
 await page.goto(`${APP}/groceries`);
 await sees(page.getByRole("heading", { name: "Rekha asked for 1" }), "what the cook asked for is under the cook's name");
 const gobi = page.locator(".g-tray .g-row").filter({ hasText: "Cauliflower" });
@@ -299,15 +297,15 @@ await cartSays("1 item, ₹32");
 await page.waitForTimeout(2500);
 ok((await strip(page).boundingBox()).y < height, "the cart bar shows in an aisle opened from far down the page");
 await strip(page).getByRole("link", { name: "View cart" }).click();
-await sees(page.getByRole("heading", { name: "Your cart" }), "View cart opens the cart, not the unpaid order");
+await sees(page.getByText("Your Zepto cart").first(), "View cart opens the cart, not the unpaid order");
 await see(/is waiting to be paid/, "with the order to pay on top");
-await sees(page.locator(".zp-item").getByText("Potato"), "and the new thing in it");
+await sees(page.locator(".zitem").getByText("Potato"), "and the new thing in it");
 await shot(page, "cart-with-unpaid-order", true);
 await btn(page, /^Pay ₹/).click();
 await see("Waiting for your payment", "Pay opens the order");
 await btn(page, "Back").click();
 await btn(page, "Add or change things").click();
-await sees(page.locator(".zp-item").getByText("Cauliflower"), "dropping it puts its things back");
-await sees(page.locator(".zp-item").getByText("Potato"), "beside what was added since");
+await sees(page.locator(".zitem").getByText("Cauliflower"), "dropping it puts its things back");
+await sees(page.locator(".zitem").getByText("Potato"), "beside what was added since");
 await shot(page, "cart-after-drop", true);
 await w.done();

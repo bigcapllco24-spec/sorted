@@ -52,7 +52,7 @@ await priya.reload();
 await sees(priya.getByText("Step 2 of 3"), "a reload stays on step 2");
 await shot(priya, "step-2-after-reload");
 await priya.goto(APP);
-await priya.locator(".next-meal").waitFor();
+await priya.locator(".today").waitFor();
 await priya.goto(CONNECT);
 await sees(priya.getByText("Step 2 of 3"), "going to Meals and coming back is still step 2");
 // A sign-in too old to finish starts over, with the button the words name.
@@ -81,12 +81,12 @@ await shot(priya, "all-set");
 await btn(priya, "Continue").click();
 await sees(priya.getByRole("heading", { name: "Aisles" }), "and Continue opens Groceries, now Zepto's shop");
 await priya.goto(`${APP}/zepto`);
-await priya.getByRole("link", { name: "Add things from Groceries" }).click();
+await priya.getByRole("link", { name: "Shop on Zepto" }).click();
 await sees(priya.getByRole("heading", { name: "Aisles" }), "an empty cart leads to Groceries");
 await priya.goto(`${APP}/zepto`);
 await btn(priya, "Change").click();
 await priya.locator(".zp-card button.zp-row").first().click();
-await sees(priya.getByText("Your cart is empty"), "changing the address later goes back to the cart, with no All set");
+await sees(priya.getByText("Nothing here. Your list has nothing to buy."), "changing the address later goes back to the cart, with no All set");
 
 // An address from a sign-in that was replaced: back to the Connect button, with the reason.
 await db.query("delete from private.zepto_connections where household_id = $1", [home.id]);
@@ -104,7 +104,7 @@ await shot(priya, "start-again");
 await db.query("delete from private.zepto_connections where household_id = $1", [home.id]);
 await priya.waitForTimeout(10_500);
 await priya.evaluate((id) => localStorage.setItem(`sorted-first-prompts-${id}`, '["family","cook"]'), home.id);
-for (const [press, where] of [["Continue", ".next-meal"], ["Go to Groceries", ".groc"]]) {
+for (const [press, where] of [["Continue", ".today"], ["Go to Groceries", ".groc"]]) {
   await priya.goto(APP);
   await btn(sheet(priya), "Connect Zepto").click();
   await btn(priya, "Connect Zepto").click();

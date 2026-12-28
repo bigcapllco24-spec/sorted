@@ -1,0 +1,221 @@
+/* Planning screens in the cut-out look (23 Dec): Pick, Approve {Day}, Going in your cart, Week,
+   Check {Day}, and the planning cards Today shows (Approve, the cook's asks).
+   On top of cutout.css. more.css is shared, so its rules are overridden here, never edited.
+
+   Pieces:
+   - .date-chip: the white pill with the day, top right.
+   - .plan-head: the big orange headline and the muted line under it.
+   - .plan-sec: one section (a meal, what it needs), 28px from the last.
+   - .ing-grid / .ing-cell: ingredients as dishes in a grid, each with a status word.
+   - .pick-field / .ptile: the dishes to pick from, floating plates in a two-column zig-zag.
+   - .wk-field / .wk-plate: Week's meals, floating plates zig-zagging down, a line per day. */
+
+/* ---------- Shared ---------- */
+.date-chip {
+  text-decoration: none;
+  height: 44px; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; white-space: nowrap;
+  font-size: 15px; font-weight: 700; color: var(--mud-dark); background: #fff; box-shadow: 0 6px 16px rgba(70, 40, 20, 0.1), var(--ring);
+}
+.plan-head { display: flex; flex-direction: column; gap: 0; margin-top: 4px; }
+.plan-head .kicker-k { margin-bottom: 8px; }
+.plan-head .hl-big { font-size: clamp(38px, 11.4vw, 48px); max-width: 11ch; }
+.plan-head .hl-sub { max-width: 36ch; }
+.plan-sec { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.plan-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.plan-sec-head .section-title { margin: 0; }
+.plan-sec-head > a, .plan-sec-head > .link { font-size: 14.5px; font-weight: 700; color: var(--mud-dark); }
+.who-line { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.who-line.ok { color: var(--sage); }
+.float-plate .avs i, .who-line .avs i { flex: none; }
+.plan-foot { margin-top: 4px; }
+.page .plan-done { display: flex; align-items: center; gap: 14px; }
+.plan-done .tick { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--sage); color: #fff; display: grid; place-items: center; font-weight: 800; }
+
+/* Ingredients as dishes in a grid: the cut-out, its name, a status word (Sorted / Not sorted). */
+.ing-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 6px; padding: 4px 0; }
+.ing-cell { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; min-width: 0; }
+/* The names of a row share one line, and so do the words under them, however long one name is. */
+.ing-grid { row-gap: 3px; }
+.ing-grid > .ing-cell, .ing-grid > .dish-cell { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 3px; justify-items: center; align-items: start; padding-bottom: 14px; }
+.ing-cell > .ing-img { width: 66px !important; height: 66px !important; margin-bottom: 6px; }
+.ing-cell b { font-size: 13.5px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.ing-cell .st { font-size: 12px; gap: 5px; white-space: normal; justify-content: center; line-height: 1.2; }
+.ing-cell .st::before { flex: none; width: 6px; height: 6px; }
+
+/* ---------- Pick ---------- */
+.pick-page .top { margin-bottom: -4px; }
+.pick-page .pick-title { font-size: clamp(32px, 9.6vw, 40px); line-height: 1; margin: 0; max-width: 12ch; }
+.pick-page .when-line { margin-top: -6px; }
+.pick-sec { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
+.pick-sec .section-title { margin: 0; }
+.pick-field { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 28px; padding: 6px 0 72px; }
+.pick-field > .ptile:nth-child(even) { translate: 0 68px; }
+.ptile { min-width: 0; padding: 0 2px; }
+.ptile .pv { position: relative; display: block; }
+.ptile .pv .plate { display: block; }
+.ptile .tick {
+  position: absolute; right: 4px; top: 6px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: #fff; box-shadow: 0 6px 14px rgba(70, 40, 20, 0.18), var(--ring); transition: background 0.2s;
+}
+.ptile .tick svg { width: 16px; height: 16px; }
+.ptile.on .tick { background: var(--mud); box-shadow: 0 6px 14px rgba(150, 72, 30, 0.4); }
+.ptile.on .pv::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; box-shadow: 0 0 0 3px var(--mud); }
+.ptile b { overflow-wrap: anywhere; }
+.ptile small.why { color: var(--mud-dark); }
+.ptile small.warn { color: var(--mud); }
+.ptile small.mu { font-size: 12.5px; }
+/* Only the first plates bob: a long list of moving plates is too much. */
+.pick-field > .ptile:nth-child(n + 13) .bob, .pick-field > .ptile:nth-child(n + 13) .bob > span { animation: none; }
+.pick-page .no-match { border-top: 0; padding-top: 0; }
+/* Who eats, the spice, no cooking: open paper, sections spaced apart. */
+.pick-page .card.eating { padding: 20px 0 0; margin-top: 12px; gap: 14px; }
+
+/* ---------- Approve {Day} and Going in your cart ---------- */
+.plan-day .note, .check-page .note { margin-top: 4px; }
+.plan-meal .plate-field { margin-top: 2px; }
+.plan-meal .plate-field.one .float-plate { margin: 0 auto; }
+.plan-meal .float-plate small { max-width: 24ch; margin-left: auto; margin-right: auto; }
+.plan-meal .no-cook { font-weight: 700; color: var(--muted); }
+.needs-page .stack-list { margin-top: 4px; }
+.needs-page .stack-row .side .st { font-size: 12.5px; }
+.needs-page .mini.on { background: var(--sage-light); color: var(--sage); box-shadow: none; }
+
+/* ---------- Check {Day} ---------- */
+.check-meals { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 10px; }
+.check-meal { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.check-meal .plates .plate + .plate { margin-left: -20px; }
+.check-meal .nm { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.check-meal .nm small { font-size: 11.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.check-meal .nm b { font-size: 15px; font-weight: 800; line-height: 1.25; }
+.check-page .stack-row { align-items: flex-start; }
+.check-page .stack-row .nm { padding-top: 6px; gap: 3px; }
+.check-page .stack-row .toggle2 { margin-top: 6px; }
+.check-page .stack-row .toggle2 button { min-height: 38px; padding: 6px 14px; font-size: 14px; }
+
+/* ---------- Week ---------- */
+.wk-field { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 22px; margin-top: 8px; }
+.wk-plate { min-width: 0; cursor: default; padding: 0 2px; }
+.wk-plate .wk-pv { display: block; border-radius: 50%; text-decoration: none; color: inherit; }
+.wk-plate .wk-pv:active .bob { scale: 0.96; }
+.wk-plate .wk-pv .plate { display: block; }
+.wk-plate b { overflow-wrap: anywhere; }
+.wk-plate b .dish-link { color: inherit; text-decoration: none; }
+.float-plate.wk-plate small { display: block; text-align: center; max-width: 22ch; margin-left: auto; margin-right: auto; }
+.wk-plate small .linkish { margin-left: 6px; padding: 0; }
+.wk-plate small.ok::before, .wk-plate small.act::before, .wk-plate small.way::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; vertical-align: 1px; border-radius: 50%; background: currentColor; }
+.wk-plate small.ok::before { background: var(--sage-dot); }
+.wk-plate .day-k .avs { margin-left: 6px; vertical-align: -6px; letter-spacing: 0; }
+.wk-plate small.act { color: var(--mud); }
+.wk-plate small.way::before { background: none; box-shadow: inset 0 0 0 2px var(--mud); }
+.wk-plate .wk-notes { font-weight: 600; color: var(--muted); font-size: 12.5px; }
+.wk-acts { display: flex; gap: 14px; }
+.wk-acts .tab-link { font-size: 13.5px; }
+.wk-plate .linkish { font-size: 13px; }
+.wk-ask { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
+.wk-ask span { font-size: 13.5px; font-weight: 800; }
+.wk-ask .row2 { display: flex; gap: 8px; }
+.wk-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 2px 0 10px; border-bottom: 1px solid var(--line); }
+.wk-foot .day-name { font-size: 15px; font-weight: 900; letter-spacing: -0.01em; }
+.wk-foot .day-name small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.wk-foot a.st { text-decoration: underline; text-underline-offset: 3px; }
+.wk-foot .acts { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.wk-off { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 4px 0 10px; border-bottom: 1px solid var(--line); }
+.wk-off .day-k { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.wk-off p { font-weight: 600; }
+.week-page .card.week-ok, .week-page .card.thank { gap: 12px; }
+.week-page .sugg-head { margin-top: 20px; gap: 12px; }
+.sugg-head .btn { flex: none; white-space: nowrap; }
+.page.week-page .card.week-ok .btn.secondary, .page.week-page .card.thank .btn.secondary { background: #fff; box-shadow: 0 6px 16px -6px rgba(70, 40, 20, 0.16), var(--ring); }
+.page.week-page .card.sugg .btn.secondary { background: var(--cream); box-shadow: none; }
+.card.sugg .sugg-top { align-items: center; gap: 14px; }
+.card.decided .row { gap: 14px; }
+.week-page .card.sugg .sugg-plate { flex: none; }
+.week-page .comment { font-size: 14.5px; }
+
+/* ---------- Today's planning cards ---------- */
+/* Approve: white floating card; the meals inside are open, with bigger plates and a hairline. */
+.card.approve-card .approve-meal { background: none; box-shadow: none; border-radius: 0; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.card.approve-card .approve-meal .mk { font-size: 11.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.card.approve-card .approve-meal .tdish { border-top: 0; padding: 6px 0 0; gap: 14px; }
+.card.approve-card .approve-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.card.approve-card .approve-head b { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; color: var(--mud); }
+.card.approve-card .pill { background: var(--cream); }
+.card.approve-next { padding-top: 16px; }
+/* The cook's asks: white floating card, each thing a big dish. */
+.card.cook-asks { gap: 10px; }
+.card.cook-asks, .card.approve-card, .card.approve-next, .card.approved { margin-block: 8px; }
+.card.cook-asks .ask-day { font-size: 11.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.card.cook-asks .stack-row { padding: 4px 0; }
+.card.cook-asks .stack-row > .ing-img { width: 64px !important; height: 64px !important; }
+.card.cook-asks .stack-row .side { flex-direction: row; align-items: center; gap: 2px; }
+.card.cook-asks .stack-row .side .btn.ghost { min-height: 40px; padding: 4px 8px; font-size: 14px; }
+.card.cook-asks .stack-row .side .mini { background: var(--cream); box-shadow: none; }
+
+/* What we ate and Food this week. */
+.eat-page .card.float { gap: 12px; }
+.eat-ings { display: flex; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
+.fav-row { display: flex; align-items: center; gap: 14px; }
+.fav-row b { font-size: 17px; }
+/* Not cooking? One row near the top, above the plate: scrolls sideways if it doesn't fit. */
+
+/* One day of Week: its own two columns, so a day can be shown alone. */
+.wk-field { display: flex; flex-direction: column; gap: 26px; }
+.week-day { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 22px; scroll-margin-top: 16px; }
+.wk-off.week-day { display: flex; }
+.wk-foot .note { flex-basis: 100%; }
+/* Minimise the week to one day, or show every day again. */
+/* One dish a line: each is its own tap. */
+.wk-plate b .dishes > span { display: block; }
+.wk-plate b .dish-link { display: inline-block; }
+
+/* ---------- Pick: the meal is the title, the rest opens in pop-ups ---------- */
+.pick-page .pick-h { margin: 0; font-size: clamp(32px, 9.6vw, 40px); line-height: 1.02; }
+.page.pick-page .pick-title { display: inline; max-width: none; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: var(--mud); text-align: left; cursor: pointer; }
+.page .pick-title .sign { width: 0.6em; height: 0.6em; vertical-align: 0.055em; }
+.pick-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -10px 0; }
+.pick-meta button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--mud-dark); text-align: left; cursor: pointer; }
+.pick-meta button:last-child { flex: none; }
+.pick-meta b { font-weight: 800; color: var(--ink); }
+.pick-meta .sign { color: var(--mud); }
+.pick-off { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 20px; border-radius: 999px; background: var(--peach); font-weight: 700; }
+.pick-page .own-dish { align-self: center; }
+/* Plain lines in a pop-up: a dish to take off, a reason not to cook. */
+.plain-list { display: flex; flex-direction: column; }
+.plain-list .item { min-height: 58px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); }
+.plain-list button.item { width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.picked-x { width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--mud-dark); cursor: pointer; }
+.chips.which { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+.chips.which .chip { min-height: 46px; padding: 0 4px; justify-content: center; text-align: center; }
+
+/* ---------- Approve: one tap to all the ingredients ---------- */
+.ap-head > span { font-size: 15px; color: var(--muted); }
+.ap-head > span b { font-size: 19px; font-weight: 900; letter-spacing: -0.02em; color: var(--ink); }
+.ap-all { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 18px 20px; border: 0; border-radius: 26px; background: #fff; box-shadow: 0 22px 44px -18px rgba(70, 40, 20, 0.28), 0 0 0 1px rgba(70, 40, 20, 0.04); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ap-all b { font-size: 16.5px; font-weight: 800; }
+.ap-all > .sign { color: var(--mud); }
+.sheet .needs-list { flex: 0 1 auto; min-height: 0; max-height: 52vh; margin: 0 -20px; padding: 0 20px; overflow-y: auto; overscroll-behavior: contain; }
+.sheet .needs-list .stack-row { flex: none; padding: 6px 0; }
+.sheet .needs-list .stack-row > .ing-img { width: 56px !important; height: 56px !important; }
+
+/* ---------- The calendar on Week: two weeks, or all the days ahead ---------- */
+.mcal { margin-top: 4px; padding: 10px 14px 14px; border-radius: 30px; background: #fff; box-shadow: 0 22px 44px -18px rgba(70, 40, 20, 0.28), 0 0 0 1px rgba(70, 40, 20, 0.04); }
+.mcal-top { display: flex; justify-content: space-between; align-items: center; }
+.mcal-month { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 20px; font-weight: 900; letter-spacing: -0.02em; cursor: pointer; }
+.mcal-month svg { margin-top: 2px; color: var(--mud); transition: transform 0.25s; }
+.mcal-month svg.up { transform: rotate(180deg); }
+.mcal-add { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: var(--cream); color: var(--mud-dark); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.mcal-names, .mcal-week { display: grid; grid-template-columns: repeat(7, 1fr); }
+.mcal-names { margin: 10px 0 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); text-align: center; }
+.mcal-d { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 64px; padding: 4px 0 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.mcal-d b { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-size: 17px; font-weight: 800; }
+.mcal-d.today b { color: var(--mud-dark); font-weight: 900; box-shadow: inset 0 0 0 2px var(--mud); }
+.mcal-d.on b { background: var(--mud); color: #fff; box-shadow: 0 10px 18px -8px rgba(150, 72, 30, 0.7); }
+.mcal-d.out { color: var(--faint); cursor: default; }
+.mcal-dots { display: flex; align-items: center; gap: 3px; height: 12px; font-size: 12px; font-weight: 600; line-height: 12px; color: var(--muted); }
+.mcal-dots i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--dash); }
+.mcal-dots i.full { background: var(--sage-dot); box-shadow: none; }
+.mcal-people { position: absolute; top: 0; left: calc(50% + 8px); display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11.5px; font-weight: 800; line-height: 1; }
+.week-all { align-self: center; }
+
+/* A link at the end of the opening line keeps its words together: easy to tap on a small phone. */
+.plan-head .hl-sub .link { display: inline-block; }

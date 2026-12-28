@@ -1,4 +1,4 @@
-// The calendar on Meals: two weeks, the days further on, adding to any day, and what the cook reads about a day with
+// The calendar on This week: two weeks, the days further on, adding to any day, and what the cook reads about a day with
 // more or fewer people. Needs: pnpm dev:stack and the web app (see README.md). Pictures: build/e2e-shots/calendar/.
 import { writeFileSync } from "node:fs";
 import { APP, btn, clockAt, homeName, homeOf, laterToAll, setUpHome, sheet, walk } from "./lib.mjs";
@@ -23,10 +23,10 @@ await h.plan(d[6], "dinner", ["palak_paneer", "roti"]);
 await w.db.query("update public.meals set approved_at = now(), suggested = false, checked_at = now(), checked_by = 'cook' where household_id = $1 and date <= private.today_ist() + 1", [h.id]);
 await h.as("select public.set_member_away($1, $2, $3, $4)", [h.id, rohan, d[10], d[13]]);
 await page.waitForTimeout(10_500);
-await page.goto(APP);
+await page.goto(`${APP}/week`);
 await page.locator(".mcal").waitFor();
 await page.waitForTimeout(700);
-await w.shot(page, "meals");
+await w.shot(page, "week");
 
 // Guests on a day next week, from Add.
 await btn(page, "Add").click();

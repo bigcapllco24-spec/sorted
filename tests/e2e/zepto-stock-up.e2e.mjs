@@ -15,6 +15,8 @@ await laterToAll(page);
 const home = await homeOf(w, HOME);
 await db.query("select public.zepto_srv_daily_take($1, 'fill')", [home.id]);
 await db.query("update public.households set eaters = 3, diet = 'nonveg', no_onion_garlic = false where id = $1", [home.id]);
+// Chole takes a pinch of tea, which would count as tea the home drinks: it isn't on this home's plan.
+await db.query("delete from public.meal_dishes d using public.meals m where m.id = d.meal_id and m.household_id = $1 and d.dish_id = 'chole'", [home.id]);
 // Every open of the app reads the kitchen again.
 await page.addInitScript(() => localStorage.removeItem("sorted-screens"));
 
@@ -32,12 +34,12 @@ await page.locator(".zp-card button.zp-row").filter({ hasText: "Home" }).click()
 await page.waitForTimeout(800);
 await page.goto(`${APP}/zepto`);
 await btn(page, "Build cart from my list").click();
-await sees(page.locator(".zp-item").nth(2), "three things in the cart");
+await sees(page.locator(".zitem").nth(2), "three things in the cart");
 await btn(page, "Remove Chips").click(); // the stand-in's leftover
 await page.getByText("Chips").first().waitFor({ state: "detached" });
 await page.waitForTimeout(1500);
 
-const row = (name) => page.locator(".zp-item").filter({ hasText: name });
+const row = (name) => page.locator(".zitem").filter({ hasText: name });
 const line = (name) => row(name).locator(".zp-stock.on");
 const also = page.getByRole("region", { name: "Stock up on these too" });
 const inAlso = (name) => also.locator(".zp-also-item").filter({ hasText: name });
@@ -49,7 +51,7 @@ await sees(line("Eggs").getByText("3 people often need more than this in a week.
 ok((await line("Onion").count()) === 0 && (await line("Tomato").count()) === 0, "a kilo is enough for three, so onion and tomato say nothing");
 await sees(also, "one more part of the same cart");
 ok((await also.locator("strong").allInnerTexts()).join() === "Chicken,Potato,Toor dal", "with three things most homes use, none of them in the cart");
-ok((await page.locator(".zp-card").filter({ has: also }).filter({ has: row("Eggs") }).count()) === 1, "in the same card as the cart");
+ok((await page.locator(".zcart ~ .zp-also").count()) === 1, "right under the cart");
 await shot(page, "new-home", true);
 
 // A home Sorted knows: eggs every three days and onion every four, both finished. Tomato once a week.
@@ -76,7 +78,7 @@ await shot(page, "home-we-know", true);
 
 // Gone at two, back at one, and the plus stays under the thumb.
 const plus = row("Eggs").getByRole("button", { name: "One more" });
-await plus.scrollIntoViewIfNeeded();
+await plus.evaluate((e) => e.scrollIntoView({ block: "center" })); // clear of the dock, so the tap itself scrolls nothing
 const before = await plus.boundingBox();
 ok((await height_("Eggs")) > 20, "the line is open at one");
 await plus.click();
@@ -84,14 +86,14 @@ await sees(row("Eggs").locator(".zp-qty b", { hasText: "2" }), "one more");
 await page.waitForTimeout(500);
 ok((await height_("Eggs")) < 1 && (await plus.getAttribute("class")) === null, "at two, the line and the highlight are gone");
 const after = await plus.boundingBox();
-ok(Math.abs(after.y - before.y) < 1 && Math.abs(after.x - before.x) < 1, "and the plus hasn't moved");
+ok(Math.abs(after.y - before.y) < 1 && Math.abs(after.x - before.x) < 1, `and the plus hasn't moved (${after.x - before.x}, ${after.y - before.y})`);
 await sees(line("Onion"), "onion keeps its own");
 await shot(page, "two-packs-of-eggs", true);
 await row("Eggs").getByRole("button", { name: "One less" }).click();
 await sees(line("Eggs").getByText(words), "back at one, the line is back");
 
 // The other part: nothing counts before plus, and it stays where it was.
-const bill = page.locator(".zp-float .zp-btn");
+const bill = page.locator(".dock .btn");
 const total = async () => Number((await bill.innerText()).replace(/\D/g, ""));
 const was = await total();
 await inAlso("Potato").getByRole("button", { name: "Add Potato" }).click();
@@ -99,7 +101,7 @@ await sees(inAlso("Potato").locator(".zp-qty b", { hasText: "1" }), "one tap add
 ok((await total()) === was + 32, "and the bill button counts it");
 await page.waitForTimeout(2500);
 ok((await inAlso("Potato").count()) === 1 && (await row("Potato").count()) === 0, "it is still there once Zepto has it, and only once");
-await sees(page.locator(".zp-item").nth(2), "three lines and the potato below: four things in one cart");
+await sees(page.locator(".zitem").nth(2), "three lines and the potato below: four things in one cart");
 await shot(page, "potato-added", true);
 await page.reload();
 await sees(row("Potato"), "next time it is a thing in the cart like any other");

@@ -28,12 +28,12 @@ for, and only their menus and recipes: never the shopping list, the budget, the 
 what anyone dislikes. She can read the app in Hinglish, Hindi, Kannada, Telugu, Nepali, Bhojpuri
 or English, and have it read aloud. WhatsApp stays Hinglish.
 
-**The family's tabs.** *Meals* shows the next meal large, the days after it, and one strip above the
-tabs with the next thing to do (pick, approve, answer a change). Who's eating, guests, "I'm late",
-was it cooked and how it was are all there. *Groceries* starts with what the cook asked for and
-"What's finished at home?", then the list, what is at home, and Zepto's aisles and cart. *House* has
-the cook (days worked, days off, salary), what was spent and who paid, the food budget and the
-people. Your own page opens from your circle at the top. Each home sees only its own line. The cook
+**The family's side.** *Today* shows only the next thing to do: pick a meal, then place the order for
+what is missing, then say how it was. The round button at the top opens the rest. *This week* has every
+day, who's eating, guests, and being away. *Groceries* starts with what the cook asked for and "What else
+is finished?", then the list, what is at home, and Zepto's aisles and cart. *House* has the cook (days
+worked, days off, salary), what was spent and who paid, the food budget and the people. *You* is your own
+page. Each home sees only its own line. The cook
 only ever sees kind feedback, as counts: thank-yous and how many loved a dish.
 
 **What is at home fills itself.** Things bought, cooked, reported by the cook or marked finished are
@@ -43,7 +43,7 @@ kept in a kitchen diary (`private.kitchen_events`), and Sorted works out from it
 
 | Folder | What it is |
 | --- | --- |
-| `apps/web/` | The web app (installable). `src/family/` is the family's side: setup, then three tabs (Meals, Groceries, House), plus Pick, the dish screen, Check, the list, At home, Zepto and You. `src/cook/` is the cook's side: Aaj, Kal, Mere ghar, Hisaab |
+| `apps/web/` | The web app (installable). `src/family/` is the family's side: setup, then Today (pick, order, pay), and More: This week, Groceries, the list, At home, House and You, plus the dish screen, Check and Zepto. `src/cook/` is the cook's side: Aaj, Kal, Mere ghar, Hisaab |
 | `packages/engines/` | The rules, as plain functions: `days` (cooking days, deadlines), `meals` (meal states), `conversation` (everything the bot says, and the steps her app taps share with it), `words` (the cook app's words in seven languages), `voice` (reading her notes), `mapping` (house codes, which home) |
 | `packages/connectors/` | WhatsApp Cloud API, Sarvam speech-to-text, the optional AI note reader |
 | `supabase/migrations/` | The database tables, privacy rules and functions |

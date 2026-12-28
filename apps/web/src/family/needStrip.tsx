@@ -1,4 +1,4 @@
-// The dark strip above the tabs: the one thing to do next on this tab, most urgent first, with one
+// The one thing to do next, most urgent first, with one
 // button. When several wait it says "1 of 3" and "Next" shows the others. Nothing to do: no strip.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";

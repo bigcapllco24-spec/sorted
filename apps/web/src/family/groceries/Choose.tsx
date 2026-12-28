@@ -61,7 +61,7 @@ export function Choose({ shop, t, now, n, onUse, onHave, onClose }: { shop: Shop
               <button key={p.variantId} className={`g-pick${p.variantId === sel?.variantId ? " on" : ""}`} role="radio" aria-checked={p.variantId === sel?.variantId} onClick={() => (setPicked(p), setFlip(null))}>
                 <span className="g-dot" />
                 <span className="g-ph">
-                  <Photo image={p.image} item_id={t.item_id} shelf={t.shelf} />
+                  <Photo real image={p.image} name={p.name} item_id={t.item_id} shelf={t.shelf} />
                 </span>
                 <span className="g-t">
                   <b>{p.name}</b>

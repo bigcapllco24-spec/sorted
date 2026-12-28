@@ -2,7 +2,7 @@
 // setup, "You're set", picking a day's food and approving it, the cook's first visit on WhatsApp (played
 // with cook-says.ts), and the shopping list with its Bought.
 // Needs: pnpm db:local, pnpm dev:stack, the web app on :5173. Pictures: build/e2e-shots/pilot/.
-import { APP, ask, btn, clearPicked, cookSays, homeName, homeOf, laterToAll, openDate, setUpHome, sheet, tab, walk } from "./lib.mjs";
+import { APP, btn, clearPicked, cookSays, homeName, homeOf, laterToAll, openDate, setUpHome, sheet, tab, waiting, walk } from "./lib.mjs";
 
 const w = await walk("pilot");
 const { ok, sees, shot } = w;
@@ -22,11 +22,10 @@ await btn(page, "Set up my home").click();
 
 const { number } = await setUpHome(page, { home: HOME, story: "seen", at: (name) => shot(page, name, /^step/.test(name)) });
 const t0 = Date.now();
-await page.locator(".mcal").first().waitFor();
-ok(true, `Meals opens after setup, with something to do (${Date.now() - t0} ms)`);
-ok((await page.locator(".nav a").allInnerTexts()).map((t) => t.replace(/\s*\d+$/, "").trim()).join() === "Meals,Groceries,House", "three tabs: Meals, Groceries, House");
+await page.locator(".today").waitFor();
+ok(true, `Today opens after setup, with something to do (${Date.now() - t0} ms)`);
 await laterToAll(page);
-await shot(page, "meals-day-0");
+await shot(page, "today-day-0");
 const home = await homeOf(w, HOME);
 
 // Pick: /pick opens the day the family should pick for now.
@@ -35,11 +34,11 @@ await page.waitForURL(/pick\/\d/);
 const date = page.url().match(/pick\/([\d-]+)/)[1];
 const pick = async (meal, dishes) => {
   await page.goto(`${APP}/pick/${date}/${meal}`);
-  await page.locator(".card-dish").first().waitFor();
+  await page.locator(".ptile").first().waitFor();
   await clearPicked(page);
   for (const d of dishes) {
     await page.getByPlaceholder(/Search dishes/).fill(d);
-    await page.locator(".card-dish").filter({ has: page.getByText(d, { exact: true }) }).first().click();
+    await page.locator(".ptile").filter({ has: page.getByText(d, { exact: true }) }).first().click();
   }
   await shot(page, `pick-${meal}`);
   await btn(page, /^Save /).click();
@@ -53,10 +52,10 @@ await btn(page, /^Approve /).click();
 await page.waitForURL(`${APP}/**`);
 await page.waitForTimeout(800);
 await page.goto(APP);
-await page.locator(".next-meal").waitFor();
+await page.locator(".today").waitFor();
 await openDate(page, date);
-await sees(page.locator(".coming").getByText(/^Matar paneer/), "what was picked shows on its day in Meals");
-await shot(page, "meals-picked", true);
+await sees(page.locator(".wk-field").getByText("Matar paneer").first(), "what was picked shows on its day in This week");
+await shot(page, "week-picked", true);
 
 // The cook arrives and talks to Sorted.
 const WORD = HOME.replace(/ ghar$/, "");
@@ -65,17 +64,17 @@ console.log(cookSays(number, "Haan"));
 console.log(cookSays(number, "paneer nahi hai, rajma thoda hai"));
 console.log(cookSays(number, "Haan"));
 await page.reload();
-await page.locator(".next-meal").waitFor();
-await ask(page, "Rekha asked for 2 things");
-ok(true, "what the cook said reaches the family's Meals");
-await shot(page, "meals-after-cook-check");
+await page.locator(".today").waitFor();
+await waiting(page, "Rekha asked for 2 things");
+ok(true, "what the cook said reaches the family, on More");
+await shot(page, "after-cook-check");
 
 // The list: from Groceries, with who said it and why; Bought takes it off.
 await tab(page, "Groceries");
 await page.getByRole("link", { name: /Shopping list/ }).click();
 await page.waitForURL(/list/);
-await sees(page.locator(".g-row", { hasText: "Paneer" }).getByText(/Rekha says it ran out/), "the list has paneer: it ran out");
-await sees(page.locator(".g-row", { hasText: "Rajma" }).getByText(/Rekha says it is running low/), "and rajma: running low");
+await sees(page.locator(".stack-row, .g-row", { hasText: "Paneer" }).getByText(/Rekha says it ran out/), "the list has paneer: it ran out");
+await sees(page.locator(".stack-row, .g-row", { hasText: "Rajma" }).getByText(/Rekha says it is running low/), "and rajma: running low");
 await shot(page, "list");
 await btn(page, "Paneer: bought").click();
 await sees(page.getByText("Bought lately"), "Bought moves it down to Bought lately");
@@ -84,9 +83,8 @@ ok((await w.one("select bought_at is not null as b from public.shopping_items wh
 await shot(page, "list-one-bought");
 
 // Your own page.
-await tab(page, "Meals");
-await page.getByRole("link", { name: "Your profile" }).click();
-await sees(page.getByText(`Signed in to ${HOME}`), "your first letter opens your own page");
+await tab(page, "You");
+await sees(page.getByText(`Signed in to ${HOME}`), "You opens your own page");
 await shot(page, "you");
 ok((await sheet(page).count()) === 0, "with nothing open over it");
 await w.done();
