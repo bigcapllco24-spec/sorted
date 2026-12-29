@@ -2,7 +2,7 @@
 // it buys comes first in both searches, a product's own page with others beside it, another pack, the page
 // behind that stays still, and an unpaid order that can still be added to.
 // Needs a fresh dev stack started with ZEPTO_LICIOUS=1. SCREEN="360x780" runs it on another size.
-import { API, APP, PHONE, btn, homeName, homeOf, laterToAll, setUpHome, sheet, strip, tab, walk } from "./lib.mjs";
+import { API, APP, PHONE, btn, homeName, homeOf, laterToAll, pull, setUpHome, sheet, strip, tab, walk } from "./lib.mjs";
 
 const [width, height] = (process.env.SCREEN ?? "390x844").split("x").map(Number);
 const w = await walk("zepto-products", { phone: { ...PHONE, viewport: { width, height } } });
@@ -60,6 +60,9 @@ await sees(sheet(page).getByText("You buy this"), "it says this home buys it");
 await shot(page, "product");
 await stays(sheet(page), "scrolling the product leaves the page behind where it was");
 await shot(page, "product-further-down");
+await pull(page, 200, { on: ".g-sbody" });
+await page.waitForTimeout(400);
+ok((await sheet(page).count()) === 1, "scrolling back up a product doesn't close it");
 await sheet(page).locator(".g-sbody").evaluate((e) => (e.scrollTop = 0));
 await btn(sheet(page).getByRole("group", { name: "Pack size" }), "900 g").click();
 await sees(sheet(page).locator(".g-cost b", { hasText: "₹499" }), "another size changes the price");
@@ -136,6 +139,11 @@ const cubes = page.locator(".zp-item").filter({ hasText: "Boneless Cubes" });
 await cubes.getByRole("button", { name: /Change$/ }).click();
 await sees(sheet(page).getByRole("radio").first().getByText("You buy this"), "Change opens on what it is now");
 await shot(page, "change");
+await pull(page, 200);
+await sheet(page).waitFor({ state: "detached" });
+ok(true, "Choose closes by pulling it down");
+await page.waitForTimeout(450);
+await cubes.getByRole("button", { name: /Change$/ }).click();
 await btn(sheet(page), "Keep this one").click();
 await cubes.getByRole("button", { name: /Change$/ }).click();
 await sheet(page).getByRole("radio", { name: /900 g/ }).click();

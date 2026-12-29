@@ -28,14 +28,11 @@ export interface Seen {
   shelf?: string | null;
 }
 
-/** A sheet's title, with its way out. */
-export function SheetHead({ title, onClose }: { title: string; onClose: () => void }) {
+/** A sheet's title. The ✕ beside it is the sheet's own (components/ui.tsx). */
+export function SheetHead({ title }: { title: string }) {
   return (
     <div className="g-shead">
       <h2>{title}</h2>
-      <button className="g-ib" onClick={onClose} aria-label="Close">
-        <Cross />
-      </button>
     </div>
   );
 }

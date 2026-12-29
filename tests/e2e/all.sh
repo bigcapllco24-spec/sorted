@@ -64,7 +64,7 @@ done
 run looks screens
 run calendar plates
 run house new-version
-run past-days
+run past-days sheets
 if [ "$BROWSER" = chromium ]; then
   run meals back
   run meals-days

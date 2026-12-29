@@ -133,10 +133,11 @@ button.g-open { cursor: pointer; }
 .g-kinds button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 
 /* Sheets: a title, what scrolls, and the button that always stays in sight. */
-.sheet:has(> .g-sheet) { padding: 10px 0 0; gap: 0; overflow: hidden; background: var(--card); }
+.sheet:has(> .g-sheet) { padding: 0; gap: 0; overflow: hidden; background: var(--card); }
+.sheet:has(> .g-sheet) .sheet-x { right: 6px; }
 .g-sheet { display: flex; flex-direction: column; min-height: 0; }
 .g-sheet h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.g-shead { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 2px 18px; }
+.g-shead { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 58px 2px 18px; }
 .g-sbody { overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; }
 .g-sbody > .g-note { padding: 6px 0; }
 .g-sbody .g-ph { background: #fff; width: 56px; height: 56px; }
@@ -179,18 +180,18 @@ button.g-open { cursor: pointer; }
 .g-cartbar .strip-pill { flex: none; }
 
 /* A product's own page */
-.sheet:has(> .g-page) { padding-top: 0; }
-.sheet:has(> .g-page) > .handle { display: none; }
+/* Its top line, white like the photo under it, holds the grab bar, Back and the ✕; nothing scrolls under them. */
+.sheet:has(> .g-page) .sheet-top { height: 44px; background: #fff; }
+.sheet:has(> .g-page) .sheet-x { top: 2px; }
 .g-page { position: relative; }
-.g-page > .g-ib { position: absolute; top: 4px; right: 6px; z-index: 1; border-radius: 50%; background: rgb(255 255 255 / 0.85); }
-.g-page > .g-ib.back { right: auto; left: 6px; }
+.g-page > .g-ib { position: absolute; top: -42px; left: 6px; z-index: 5; }
 .g-page h2 { margin: 12px 0 2px; line-height: 1.25; }
 .g-page .g-sbody > .g-note { padding: 0; }
 .g-page .g-kinds { padding-top: 12px; }
 .g-pics { position: relative; margin: 0 -18px; background: #fff; }
-.g-swipe { display: flex; height: 190px; overflow-x: auto; overscroll-behavior: contain auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.g-swipe { display: flex; height: 160px; overflow-x: auto; overscroll-behavior: contain auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .g-swipe::-webkit-scrollbar { display: none; }
-.g-swipe > * { flex: none; width: 100%; height: 100%; padding: 14px; box-sizing: border-box; object-fit: contain; scroll-snap-align: center; }
+.g-swipe > * { flex: none; width: 100%; height: 100%; padding: 4px 14px; box-sizing: border-box; object-fit: contain; scroll-snap-align: center; }
 .g-pics.dim .g-swipe { opacity: 0.45; }
 .g-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 5px; }
 .g-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); }

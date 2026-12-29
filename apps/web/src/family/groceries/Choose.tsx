@@ -44,7 +44,7 @@ export function Choose({ shop, t, now, n, onUse, onHave, onClose }: { shop: Shop
   return (
     <Sheet onClose={onClose}>
       <div className="g-sheet">
-        <SheetHead title={fits.length || !shelf.data ? `${n ? "Change" : "Choose"} ${t.name.toLowerCase()}` : `${t.name} is not on Zepto now`} onClose={onClose} />
+        <SheetHead title={fits.length || !shelf.data ? `${n ? "Change" : "Choose"} ${t.name.toLowerCase()}` : `${t.name} is not on Zepto now`} />
         <div className="g-sbody">
           {kinds && (
             <div className="g-kinds line" role="group" aria-label={kinds.ask}>

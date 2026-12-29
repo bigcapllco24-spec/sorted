@@ -310,7 +310,7 @@ export function useShop(f: HomeFacts, z: ZeptoFacts, show: (t: ToastMsg) => void
     try {
       // The new row first: if that fails, what the cook asked for is still there.
       if (xs.length) await rpc("add_to_list", { p_household: household, p_items: xs });
-      for (const id of instead) await rpc("remove_from_list", { p_row: id });
+      await Promise.all(instead.map((id) => rpc("remove_from_list", { p_row: id })));
       await refresh();
       return true;
     } catch (e) {

@@ -155,6 +155,30 @@ export async function openDate(page, date) {
 export const coming = (page) => page.locator(".coming");
 export const sheet = (page) => page.locator(".sheet");
 
+/** A finger on the pop-up: down at `y`, moved by `by` in steps, and lifted. */
+export async function pull(page, by, { on = ".sheet-top", dx = 0, slow = 12 } = {}) {
+  await page.evaluate(
+    async ([on, by, dx, slow]) => {
+      const el = document.querySelector(`.sheet ${on}`) ?? document.querySelector(".sheet");
+      const r = el.getBoundingClientRect();
+      const [x, y] = [r.left + Math.min(60, r.width / 3), r.top + Math.min(8, r.height / 2)];
+      const send = (type, px, py) => {
+        const e = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(e, "touches", { value: type === "touchend" ? [] : [{ clientX: px, clientY: py }] });
+        el.dispatchEvent(e);
+      };
+      send("touchstart", x, y);
+      for (let i = 1; i <= 10; i++) {
+        await new Promise((ok) => setTimeout(ok, slow));
+        send("touchmove", x + (dx * i) / 10, y + (by * i) / 10);
+      }
+      await new Promise((ok) => setTimeout(ok, slow));
+      send("touchend");
+    },
+    [on, by, dx, slow],
+  );
+}
+
 /** The one-at-a-time prompts a new home meets on Meals ("Who else is in your home?", …): later, each of them. */
 export async function laterToAll(page) {
   await page.locator(".tab-head").waitFor();

@@ -31,11 +31,12 @@ export function useRun() {
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = async (fn: string, args: Record<string, unknown>, done?: string): Promise<boolean> => {
+  /** Several `args`: the same function for each of them, sent together, and the home is read once. */
+  const run = async (fn: string, args: Record<string, unknown> | Record<string, unknown>[], done?: string): Promise<boolean> => {
     setError(null);
     setBusy(true);
     try {
-      await rpc(fn, args);
+      await Promise.all([args].flat().map((a) => rpc(fn, a)));
       await refresh();
       if (done) {
         flash(null); // an earlier line may no longer be true

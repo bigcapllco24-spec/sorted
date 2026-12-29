@@ -41,10 +41,14 @@ export function useSuggestDays(f: HomeFacts | undefined) {
             .flatMap((m) => m.dishes.map((d) => d.dish_id).filter((x): x is string => Boolean(x))),
         ];
         const taken: string[] = [];
-        for (const meal of empty) {
+        // One after the other, so dinner doesn't repeat lunch; then the day's meals are saved together.
+        const ideas = empty.map((meal) => {
           const ids = suggestMeal({ home, dishes, meal, date, recent, avoid, taken });
-          if (!ids.length) continue;
-          taken.push(ids[0]!);
+          if (ids.length) taken.push(ids[0]!);
+          return { meal, ids };
+        });
+        await Promise.all(ideas.map(async ({ meal, ids }) => {
+          if (!ids.length) return;
           try {
             if (await rpc<boolean>("suggest_meal", { p_household: household, p_date: date, p_meal: meal, p_dishes: ids.map((id) => ({ dish_id: id })) })) {
               any = true;
@@ -53,7 +57,7 @@ export function useSuggestDays(f: HomeFacts | undefined) {
           } catch {
             // a meal picked a moment ago, or a locked one: leave it
           }
-        }
+        }));
       }
       if (any) await refresh();
     })();

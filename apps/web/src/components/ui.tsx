@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { goBack, useBackCloses } from "../lib/back";
 import { useDockAway } from "../lib/dockAway";
+import { usePullDown } from "../lib/pullDown";
 import { Sign } from "./Sign";
 
 /** `back`: ‹ returns to the page the person came from. A path is where it goes when there is none. */
@@ -149,9 +150,12 @@ export function RowLink({ title, sub, to, onClick }: { title: ReactNode; sub?: R
   );
 }
 
-/** The phone's back closes it. `backLeaves`: the page behind is already finished, so back leaves that page instead. */
+/** Every pop-up. It closes with its ✕, by pulling it down, with a tap beside it, and with the phone's back.
+ *  `backLeaves`: the page behind is already finished, so back leaves that page instead. */
 export function Sheet({ onClose, backLeaves, children }: { onClose: () => void; backLeaves?: boolean; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
   useBackCloses(onClose, !backLeaves);
+  usePullDown(box, onClose);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -169,8 +173,13 @@ export function Sheet({ onClose, backLeaves, children }: { onClose: () => void; 
   );
   return (
     <div className="sheet-back" onClick={onClose}>
-      <div className="sheet" role="dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="handle" />
+      <div className="sheet" role="dialog" ref={box} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-top">
+          <div className="handle" />
+          <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}>
+            <Sign of="cross" size={20} weight={2} />
+          </button>
+        </div>
         {children}
       </div>
     </div>

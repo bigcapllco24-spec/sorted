@@ -183,8 +183,11 @@ export function CookForm({ facts, submitLabel, onDone, why }: { facts: HomeFacts
     setError(null);
     try {
       await rpc("set_cook", { p_household: facts.household.id, p_name: name, p_phone: phone, p_arrives_at: arrives, p_days_off: off, p_meals: meals });
-      await rpc("set_cook_gender", { p_household: facts.household.id, p_gender: gender });
-      await rpc("set_cook_second_visit", { p_household: facts.household.id, p_at: twice && both ? second : null });
+      // Both need the cook to be there first, but not each other.
+      await Promise.all([
+        rpc("set_cook_gender", { p_household: facts.household.id, p_gender: gender }),
+        rpc("set_cook_second_visit", { p_household: facts.household.id, p_at: twice && both ? second : null }),
+      ]);
       await refresh();
       onDone();
     } catch (e) {

@@ -41,6 +41,8 @@ export function useWho(f: HomeFacts, date: string, meal: Meal) {
   const wishRef = useRef(wish);
   const line = useRef<Promise<void>>(Promise.resolve());
   const failed = useRef(0);
+  const queued = useRef(0);
+  const done = useRef<{ key: string; value: number; ok: boolean }[]>([]); // saved, but the home isn't read again yet
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -56,22 +58,28 @@ export function useWho(f: HomeFacts, date: string, meal: Meal) {
   const set = (key: string, value: number) => {
     setError(null);
     show({ ...wishRef.current, [key]: value });
+    queued.current++;
     line.current = line.current.then(async () => {
+      queued.current--;
       if (wishRef.current[key] !== value) return; // a newer tap on the same thing has taken over
       const args = { p_household: f.household.id, p_date: date, p_meal: meal };
       try {
         if (key === "guest") await rpc("set_meal_note", { ...args, p_kind: "guest", p_count: value });
         else await rpc("set_member_out", { ...args, p_member: key, p_out: value === 1 });
-        await refresh();
+        done.current.push({ key, value, ok: true });
       } catch (e) {
+        done.current.push({ key, value, ok: false });
         failed.current++;
         setError(friendlyError(e));
         if (!here.current) flash(friendlyError(e)); // the screen was closed meanwhile
       }
-      if (wishRef.current[key] === value) {
-        const { [key]: _saved, ...rest } = wishRef.current;
-        show(rest);
-      }
+      // Several taps in a row: the home is read once, after the last of them.
+      if (queued.current) return;
+      const all = done.current.splice(0);
+      if (all.some((d) => d.ok)) await refresh();
+      const rest = { ...wishRef.current };
+      for (const d of all) if (rest[d.key] === d.value) delete rest[d.key];
+      show(rest);
     });
   };
   const settled = async () => {

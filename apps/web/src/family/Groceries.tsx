@@ -185,7 +185,7 @@ function Home({ f, z }: { f: HomeFacts; z: ZeptoFacts }) {
       {offer && (
         <Sheet onClose={() => setOffer(false)}>
           <div className="g-sheet">
-            <SheetHead title="See Zepto prices near you" onClose={() => setOffer(false)} />
+            <SheetHead title="See Zepto prices near you" />
             <div className="g-sbody">
               <p className="g-note">Connect your Zepto account once. You keep everything you picked, and nothing is ordered until you tap Pay.</p>
             </div>
@@ -398,7 +398,7 @@ function Account({ shop, onClose }: { shop: Shop; onClose: () => void }) {
   return (
     <Sheet onClose={onClose}>
       <div className="g-sheet">
-        <SheetHead title="Your Zepto account" onClose={onClose} />
+        <SheetHead title="Your Zepto account" />
         <div className="g-sbody">
           <div className="g-row">
             <span className="g-t">
