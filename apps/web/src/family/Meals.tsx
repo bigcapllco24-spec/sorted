@@ -2,7 +2,8 @@
 //
 //   - the next meal on the thali; a tap opens it, to change it or say who's eating
 //   - the meals that come after it, or those of a date tapped in the calendar
-//   - the calendar, like Google's: two weeks of days, the rest when the month is tapped
+//   - the calendar, like Google's: two weeks of days, the rest when the month is tapped, and the
+//     weeks gone by when it is scrolled up; a past day opens a pop-up with what was eaten
 //   - "Add": a dish, guests or someone out, or being away, on any day
 //   - in the strip above the tabs, only what waits for an answer. Picking, approving and buying are
 //     never asked there: the calendar and Groceries say so themselves.
@@ -12,7 +13,8 @@ import { ChangeAsks } from "./ApproveFood";
 import { AddSheet, Calendar, restingDay } from "./Calendar";
 import { AwayForm, AwayLines, useWho } from "./Eating";
 import { FirstPrompts } from "./FirstPrompts";
-import { FamilyNav, DishLinks, SettingsGear, askWords, capital, cookOf, isNotAgain, myAsk, useRun } from "./common";
+import { PastDay } from "./PastDay";
+import { FamilyNav, DishLinks, SettingsGear, askWords, capital, cookOf, isNotAgain, mealName, myAsk, useRun } from "./common";
 import { useNeedStrip, type Need } from "./needStrip";
 import { Chip, ErrorNote, RowLink, Sheet, Stepper, Strip, useToast } from "../components/ui";
 import { Plates, Thali } from "../components/Plate";
@@ -22,7 +24,7 @@ import {
   addDays, askCookedAt, cookConfirmed, cookNotes, cookUnsure, dayLabel, dayName, firstPlanDays, homePlan, isCookDay, ist, mealCard, mealsOfDay, mealWord, needsApproval, notesFor, notesLine, peopleFor, planDays, shortDay, swappedToday,
   type ChangeRequest, type HomeAsk, type HomeFacts, type HomeMeal, type Meal, type MealCard, type MealRow, type NoCooking, type Suggestion,
 } from "../lib/engines";
-import { plateFor, useFood } from "../lib/food";
+import { plateFor, useEatenBefore, useFood } from "../lib/food";
 import { useSession } from "../lib/session";
 import { useSuggestDays } from "../lib/suggest";
 import "./meals.css";
@@ -42,6 +44,7 @@ export function Meals() {
   const [open, setOpen] = useState<Opened | null>(null);
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState(restingDay.date);
+  const [past, setPast] = useState<string | null>(null);
   if (!f) return <div className="page tab" />;
   const now = new Date();
   const today = ist(now).date;
@@ -66,7 +69,7 @@ export function Meals() {
 
       <ComingMeals f={f} date={day} hero={hero} now={now} onOpen={setOpen} />
 
-      <Calendar f={f} day={day} today={today} onDay={(d) => choose(d === day ? null : d)} onAdd={() => setAdding(true)} />
+      <PastCalendar f={f} day={day} today={today} past={past} onPast={setPast} onDay={(d) => choose(d === day ? null : d)} onAdd={() => setAdding(true)} />
       <div className="days-away">
         <AwayLines f={f} />
       </div>
@@ -91,10 +94,19 @@ export function Meals() {
   );
 }
 
+/** The calendar with the days gone by, and the pop-up of the one that was tapped. */
+function PastCalendar({ past, onPast, ...at }: { f: HomeFacts; day: string | null; today: string; past: string | null; onPast: (d: string | null) => void; onDay: (d: string) => void; onAdd: () => void }) {
+  const eaten = useEatenBefore(at.f.household.id, at.today, at.f.household.eaters).data;
+  return (
+    <>
+      <Calendar {...at} day={past ?? at.day} eaten={eaten} onDay={(d) => (d < at.today ? onPast(d) : at.onDay(d))} />
+      {past && <PastDay f={at.f} date={past} meals={eaten?.get(past) ?? []} onClose={() => onPast(null)} />}
+    </>
+  );
+}
+
 type Opened = { sheet: "meal" | "who" | "off"; date: string; meal: Meal };
 
-/** "Dal tadka, rice": the first dish as written, the others joined to it. */
-const mealName = (m: MealRow) => m.dishes.map(({ name }) => (name === "Steamed rice" ? "Rice" : name)).map((n, i) => (i ? n[0]!.toLowerCase() + n.slice(1) : n)).join(", ");
 /** "Tuesday", and "Tuesday 5 Jan" from a week ahead, when there is a nearer Tuesday too. */
 const dayWords = (date: string, today: string) =>
   dayLabel(date, today) + (date >= addDays(today, 7) ? ` ${new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })}` : "");

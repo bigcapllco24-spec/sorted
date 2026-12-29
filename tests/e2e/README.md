@@ -37,6 +37,7 @@ looks at those sizes instead, and keeps a picture of each.
 | `meals` | The Meals tab: the next meal, what comes after it, the calendar and where each day leads, the strip above the tabs, okra from needed to bought, was it cooked, rating dishes, who's eating, being away, adding a dish |
 | `meals-days` | The Meals tab in every state: one meal a day and two, morning to night, nothing picked, long names, the cook off, away |
 | `calendar` | The calendar on Meals: two weeks and five, adding guests to any day, and what the cook reads about it |
+| `past-days` | The days gone by in the calendar: this week on top, scrolling up, and the pop-up with what was eaten and its calories (guests, ate out, not cooked, one meal, nothing, a dish that can't be counted) |
 | `plates` | The big plate with every dish, alone and in fuller meals: never more than a quarter blank |
 | `approve-food` | Picking a day and approving it, what it needs, approving Sorted's idea as it is, and someone else asking to change an approved meal |
 | `food` | Finding dishes, staples, a dish's ingredients and amounts, leaving something out, checking a day, calories and protein, and the week's food budget |

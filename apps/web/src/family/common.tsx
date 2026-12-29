@@ -65,6 +65,9 @@ export function SettingsGear() {
   );
 }
 
+/** "Dal tadka, rice": the first dish as written, the others joined to it. */
+export const mealName = (m: { dishes: { name: string }[] }) => m.dishes.map(({ name }) => (name === "Steamed rice" ? "Rice" : name)).map((n, i) => (i ? n[0]!.toLowerCase() + n.slice(1) : n)).join(", ");
+
 /** My request to change a meal someone else approved, while they haven't answered it. */
 export const myAsk = (f: HomeFacts, date: string, meal: Meal) => (f.change_requests ?? []).find((r) => r.status === "open" && r.asked_by_id === f.me?.id && r.date === date && r.meal === meal);
 export const askWords = (r: ChangeRequest) => (r.no_cooking ? "no cooking" : r.names.map(capital).join(", "));
