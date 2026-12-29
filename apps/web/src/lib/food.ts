@@ -3,7 +3,7 @@
 // engine (packages/engines/src/family/nutrition.ts). The cook's side never loads any of this.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "./supabase";
-import { DAY_NEEDS, addDays, average, eatenDays, packGrams, plateOf, weekFoodCost, type EatenMeal, type ItemFacts, type Plate, type RecipeLine } from "./engines";
+import { DAY_NEEDS, addDays, average, eatenDays, packGrams, plateOf, weekFoodCost, type EatenMeal, type ItemFacts, type NoCooking, type Plate, type RecipeLine } from "./engines";
 
 export interface Food {
   items: Map<string, ItemFacts>;
@@ -101,6 +101,20 @@ export interface PastMeal {
   dishes: { name: string; dish_id: string | null; ingredients: { item_id: string | null; name: string }[]; left_out: { item_id: string | null }[] }[];
 }
 
+const DISHES = "meal_dishes(position, name, dish_id, home_dish_id, left_out, added, home_dishes(ingredients))";
+const dishesOf = (m: any): PastMeal["dishes"] =>
+  ((m.meal_dishes ?? []) as any[])
+    .sort((a, b) => a.position - b.position)
+    .map((d) => ({
+      name: d.name,
+      dish_id: d.dish_id,
+      ingredients: [
+        ...((d.home_dishes?.ingredients ?? []) as any[]).map((i) => ({ item_id: i.item_id ?? null, name: i.name })),
+        ...((d.added ?? []) as any[]).map((i) => ({ item_id: i.item_id ?? null, name: i.name ?? i.item_id ?? "" })),
+      ],
+      left_out: ((d.left_out ?? []) as string[]).map((id) => ({ item_id: id })),
+    }));
+
 /** The home's meals between two dates (Sorted's recipes, the home's own dishes, this meal's leave-outs and additions). */
 export function useMealsBetween(householdId: string | null | undefined, from: string, to: string) {
   return useQuery({
@@ -110,7 +124,7 @@ export function useMealsBetween(householdId: string | null | undefined, from: st
     queryFn: async (): Promise<PastMeal[]> => {
       const { data, error } = await supabase
         .from("meals")
-        .select("date, meal, no_cooking, cooked_at, meal_dishes(position, name, dish_id, home_dish_id, left_out, added, home_dishes(ingredients))")
+        .select(`date, meal, no_cooking, cooked_at, ${DISHES}`)
         .eq("household_id", householdId!)
         .gte("date", from)
         .lte("date", to)
@@ -121,18 +135,43 @@ export function useMealsBetween(householdId: string | null | undefined, from: st
         date: m.date,
         meal: m.meal,
         cooked: Boolean(m.cooked_at),
-        dishes: ((m.meal_dishes ?? []) as any[])
-          .sort((a, b) => a.position - b.position)
-          .map((d) => ({
-            name: d.name,
-            dish_id: d.dish_id,
-            ingredients: [
-              ...((d.home_dishes?.ingredients ?? []) as any[]).map((i) => ({ item_id: i.item_id ?? null, name: i.name })),
-              ...((d.added ?? []) as any[]).map((i) => ({ item_id: i.item_id ?? null, name: i.name ?? i.item_id ?? "" })),
-            ],
-            left_out: ((d.left_out ?? []) as string[]).map((id) => ({ item_id: id })),
-          })),
+        dishes: dishesOf(m),
       }));
+    },
+  });
+}
+
+export interface EatenRow extends PastMeal {
+  no_cooking: NoCooking | null;
+  /** Someone at home said it wasn't cooked. */
+  notCooked: boolean;
+  people: number;
+}
+
+/** Every meal before today, by date, for the calendar on Meals. The newest 1,000: well over a year. */
+export function useEatenBefore(householdId: string, today: string, eaters: number) {
+  return useQuery({
+    queryKey: ["eaten-before", householdId, today, eaters],
+    staleTime: 60_000,
+    queryFn: async (): Promise<Map<string, EatenRow[]>> => {
+      const [meals, notes] = await Promise.all([
+        supabase.from("meals").select(`date, meal, no_cooking, cooked_at, not_cooked_at, ${DISHES}`).eq("household_id", householdId).lt("date", today).order("date", { ascending: false }).limit(1000),
+        supabase.from("meal_notes").select("date, meal, kind, count").eq("household_id", householdId).lt("date", today).in("kind", ["out", "guest"]).order("date", { ascending: false }).limit(1000),
+      ]);
+      if (meals.error) throw meals.error;
+      if (notes.error) throw notes.error;
+      const extra = new Map<string, number>();
+      for (const n of (notes.data ?? []) as any[]) {
+        const key = `${n.date} ${n.meal}`;
+        extra.set(key, (extra.get(key) ?? 0) + (n.kind === "guest" ? n.count : -n.count));
+      }
+      const days = new Map<string, EatenRow[]>();
+      for (const m of (meals.data ?? []) as any[]) {
+        const row = { date: m.date, meal: m.meal, cooked: Boolean(m.cooked_at), notCooked: Boolean(m.not_cooked_at), no_cooking: m.no_cooking, people: Math.max(1, eaters + (extra.get(`${m.date} ${m.meal}`) ?? 0)), dishes: dishesOf(m) };
+        if (!row.dishes.length && !row.no_cooking) continue; // picked and taken off again
+        days.set(m.date, [...(days.get(m.date) ?? []), row]);
+      }
+      return days;
     },
   });
 }

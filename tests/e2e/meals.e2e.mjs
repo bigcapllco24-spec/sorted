@@ -351,7 +351,9 @@ const addDish = async (typed, button) => {
   return name;
 };
 const before = await food();
-const added = await addDish("chole", "Change dish");
+// Sorted's idea for this dinner changes with the date, so what is added is something it doesn't have yet.
+const notIn = (meal, ...dishes) => dishes.find((d) => !meal.some((m) => m.toLowerCase() === d));
+const added = await addDish(notIn(before, "chole", "rajma"), "Change dish");
 await sees(priya.locator(".bar-sum", { hasText: [...before, added].join(", ") }), `Change opens with what is planned, and ${added} is added to it`);
 await priya.getByPlaceholder(/Search dishes/).fill(before[0]);
 ok((await priya.locator(".card-dish").filter({ has: priya.getByText(before[0], { exact: true }) }).first().getAttribute("aria-pressed")) === "true", "a dish already in the meal shows as picked, so it can't go in twice");
@@ -366,7 +368,7 @@ const rohan = await w.one("insert into public.members (household_id, username, s
 await db.query("update public.meals set approved_by = $2, approved_at = now(), suggested = false where household_id = $1 and date = $3 and meal = 'dinner'", [home.id, rohan.id, tomorrow.d]);
 await open(priya);
 ok(/Approved by Rohan/.test(await read(dinnerLine)), "the meal says Rohan approved it");
-const more = await addDish("aloo gobi", "Ask Rohan to change it");
+const more = await addDish(notIn(now, "aloo gobi", "aloo matar"), "Ask Rohan to change it");
 await sees(priya.getByText(/Rohan approved this meal/), "Pick says it goes to Rohan to OK");
 await btn(priya, "Ask Rohan").click();
 await sees(priya.getByText(/Asked Rohan\. .* changes once Rohan says yes/), "and that Rohan was asked");

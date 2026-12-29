@@ -36,7 +36,7 @@ export function useDockAway() {
       const y = Math.min(room, Math.max(0, el.scrollTop)); // the iPhone's bounce is not scrolling
       const moved = y - (last.get(el) ?? 0);
       last.set(el, y);
-      if (!moved || el.closest(".sheet, .sheet-back, [role=dialog]")) return;
+      if (!moved || el.closest(".sheet, .sheet-back, [role=dialog], .mcal-weeks")) return;
       reader = el;
       over = document.querySelector(".g-over");
       if (moved > JUMP) return;

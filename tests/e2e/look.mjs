@@ -189,9 +189,16 @@ const inPage = () => {
 /** What looks wrong on the screen that is open now, in words. Empty when it is fine. */
 export async function look(page) {
   await page.evaluate(() => document.fonts.ready);
-  const y = await page.evaluate(() => window.scrollY);
+  // It scrolls to every button; afterwards everything is back where it was, also lists that scroll by themselves.
+  const y = await page.evaluate(() => {
+    window.__scrolled = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => [e, e.scrollTop]);
+    return window.scrollY;
+  });
   const wrong = await page.evaluate(inPage);
-  await page.evaluate((to) => window.scrollTo(0, to), y);
+  await page.evaluate((to) => {
+    for (const [e, was] of window.__scrolled) e.scrollTop = was;
+    window.scrollTo(0, to);
+  }, y);
   await page.waitForTimeout(60);
   return wrong;
 }

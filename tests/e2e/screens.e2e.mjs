@@ -53,7 +53,10 @@ async function screen(page, name) {
       if (e.closest(`${BARS}, .toast, .sheet, .sheet-back`) || e.children.length) continue;
       const r = e.getBoundingClientRect();
       if (r.height === 0 || r.width === 0) continue;
-      if (r.bottom > top - 2 && (!worst || r.bottom > worst.bottom)) worst = { bottom: Math.round(r.bottom), text: (e.textContent || e.tagName).trim().slice(0, 40) };
+      // Something in a list that scrolls by itself (the calendar's weeks) ends where that list ends.
+      let bottom = r.bottom;
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) bottom = Math.min(bottom, p.getBoundingClientRect().bottom);
+      if (bottom > top - 2 && (!worst || bottom > worst.bottom)) worst = { bottom: Math.round(bottom), text: (e.textContent || e.tagName).trim().slice(0, 40) };
     }
     return { bad: worst && { ...worst, top: Math.round(top) }, bars, wide };
   });
