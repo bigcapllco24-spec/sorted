@@ -14,6 +14,7 @@ async function both(name, open, stays = false) {
   await open();
   await sheet(page).waitFor();
   await w.shot(page, name.toLowerCase().replace(/[^a-z]+/g, "-"));
+  await w.look(page, `${name}, phone held sideways`, [{ width: 844, height: 390 }]);
   const x = page.locator(".sheet-x");
   const box = await x.boundingBox();
   w.ok((await x.count()) === 1 && box.width >= 44 && box.height >= 44, `${name}: one ✕, big enough for a thumb`);
