@@ -105,7 +105,7 @@ export function Aisle({ shop, at, onGo, onBack, onFind }: { shop: Shop; at: stri
       {sorting && (
         <Sheet onClose={() => setSorting(false)}>
           <div className="g-sheet">
-            <SheetHead title="Sort" onClose={() => setSorting(false)} />
+            <SheetHead title="Sort" />
             <div className="g-sbody">
               <div role="radiogroup" aria-label="Sort by">
                 {SORTS.filter((s) => s !== "Top rated" || rated).map((s) => (

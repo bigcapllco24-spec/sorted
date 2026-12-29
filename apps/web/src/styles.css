@@ -176,7 +176,13 @@ button.card { border: 0; font: inherit; color: inherit; text-align: left; cursor
 html:has(.sheet-back), html:has(.g-over) { overflow: hidden; }
 .sheet { overscroll-behavior: contain; }
 .tap-shield { position: fixed; inset: 0; z-index: 30; }
-.sheet .handle { width: 40px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; }
+/* The grab bar and the ✕ stay in sight while a long pop-up scrolls. The first line leaves room for the ✕. */
+.sheet { padding-top: 0; }
+.sheet-top { position: sticky; top: 0; z-index: 2; flex: none; height: 15px; background: inherit; }
+.sheet .handle { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto; position: relative; top: 10px; }
+.sheet-x { position: absolute; top: 8px; right: -10px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: inherit; color: var(--ink); cursor: pointer; }
+.sheet > .sheet-top + *, .sheet > .past-day > :first-child, .sheet > .eating > :first-child { margin-right: 42px; }
+.sheet > .past-day, .sheet > .eating, .sheet > .g-sheet { margin-right: 0; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); width: calc(100% - 32px); max-width: 448px; background: var(--ink); color: #fff; border-radius: 14px; padding: 13px 16px; display: flex; gap: 12px; align-items: center; z-index: 30; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); }
 .toast span { flex: 1; font-weight: 600; }

@@ -100,8 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    await qc.invalidateQueries({ queryKey: ["my-memberships"] });
-    await qc.invalidateQueries({ queryKey: ["facts"] });
+    await Promise.all([qc.invalidateQueries({ queryKey: ["my-memberships"] }), qc.invalidateQueries({ queryKey: ["facts"] })]);
   }, [qc]);
 
   const signOut = useCallback(async () => {

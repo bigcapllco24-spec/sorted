@@ -133,10 +133,11 @@ button.g-open { cursor: pointer; }
 .g-kinds button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 
 /* Sheets: a title, what scrolls, and the button that always stays in sight. */
-.sheet:has(> .g-sheet) { padding: 10px 0 0; gap: 0; overflow: hidden; background: var(--card); }
+.sheet:has(> .g-sheet) { padding: 0; gap: 0; overflow: hidden; background: var(--card); }
+.sheet:has(> .g-sheet) .sheet-x { right: 6px; }
 .g-sheet { display: flex; flex-direction: column; min-height: 0; }
 .g-sheet h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.g-shead { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 2px 18px; }
+.g-shead { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 58px 2px 18px; }
 .g-sbody { overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 12px; }
 .g-sbody > .g-note { padding: 6px 0; }
 .g-sbody .g-ph { background: #fff; width: 56px; height: 56px; }
@@ -179,8 +180,9 @@ button.g-open { cursor: pointer; }
 .g-cartbar .strip-pill { flex: none; }
 
 /* A product's own page */
-.sheet:has(> .g-page) { padding-top: 0; }
-.sheet:has(> .g-page) > .handle { display: none; }
+/* The photo goes to the top, under the grab bar and the ✕. */
+.sheet:has(> .g-page) .sheet-top { height: 0; }
+.sheet:has(> .g-page) .sheet-x { top: 4px; background: rgb(255 255 255 / 0.85); }
 .g-page { position: relative; }
 .g-page > .g-ib { position: absolute; top: 4px; right: 6px; z-index: 1; border-radius: 50%; background: rgb(255 255 255 / 0.85); }
 .g-page > .g-ib.back { right: auto; left: 6px; }

@@ -70,6 +70,15 @@ const inPage = () => {
       if (o.x > 3 && o.y > 3) found.add(`${say(a.e)} and ${say(b.e)} are on top of each other`);
     }
 
+  // Every pop-up has its ✕, with no words under it.
+  const x = document.querySelector(".sheet-x");
+  if (document.querySelector(".sheet") && !x) found.add("the pop-up has no ✕");
+  if (x && !x.closest(".sheet").scrollTop) {
+    const r = x.getBoundingClientRect();
+    const box = { left: r.left + 10, right: r.right - 10, top: r.top + 10, bottom: r.bottom - 10 };
+    for (const t of texts) if (!x.contains(t.e) && over(t, box).x > 0 && over(t, box).y > 0) found.add(`${say(t.e)} runs under the ✕`);
+  }
+
   // Signs (plus, minus, cross, tick, arrows) sit in the middle: of the button or circle they are alone in, or of the
   // words beside them. One typed as a letter never does, because its font decides: draw it with components/Sign.tsx.
   const paper = document.createElement("canvas").getContext("2d");

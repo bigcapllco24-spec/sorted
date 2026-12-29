@@ -503,7 +503,7 @@ function OffSheet({ f, date, onClose }: { f: HomeFacts; date: string; onClose: (
   const meals = all.filter((m) => !hasFood(m)); // food someone picked for that day stays
   const now = meals.every((m) => m.no_cooking === meals[0]!.no_cooking) ? (meals[0]?.no_cooking ?? null) : null;
   const set = async (which: MealRow[], reason: NoCooking | null) => {
-    for (const m of which) if (!(await run("set_no_cooking", { p_household: householdId, p_date: date, p_meal: m.meal, p_reason: reason }))) return false;
+    if (which.length && !(await run("set_no_cooking", which.map((m) => ({ p_household: householdId, p_date: date, p_meal: m.meal, p_reason: reason }))))) return false;
     onClose();
     return true;
   };

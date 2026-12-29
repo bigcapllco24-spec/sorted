@@ -8,7 +8,7 @@ import type { EditProduct } from "../../lib/cartEdits";
 import { cookedWith, countText, itemOfProduct, otherPacks, paiseText, similarProducts, zeptoQuery } from "../../lib/engines";
 import { shelfQuery, useShelves, type ShopProduct } from "../../lib/zepto";
 import { perUnit, sized } from "../Zepto";
-import { Back, Cross, Photo, Steps } from "./parts";
+import { Back, Photo, Steps } from "./parts";
 import { ProductTile } from "./shelf";
 import { homeName, packsOf, shelfOf, type Shop, type Thing } from "./useShop";
 
@@ -79,9 +79,6 @@ export function ProductPage({ shop, p: first, from, onClose, onAll, onCart }: { 
             <Back />
           </button>
         )}
-        <button className="g-ib out" onClick={onClose} aria-label="Close">
-          <Cross />
-        </button>
         <div className="g-sbody" ref={top}>
           <Pics key={p.variantId} p={p} dim={sold} item_id={id} shelf={item?.shelf} />
           <h2>{p.name}</h2>
