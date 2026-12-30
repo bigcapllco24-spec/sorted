@@ -7,7 +7,7 @@
 // kind ("ji" / "please"), never a gendered verb, and the
 // home's name is added by the caller, never here.
 
-import type { CookLanguage } from "../../../shared/src/index.ts";
+import type { CookLanguage, FridgeAmount } from "../../../shared/src/index.ts";
 import { dayName, daysBetween, hindiDay, hindiDayName, mealWord } from "../days/days.ts";
 import type { IsoDate } from "../../../shared/src/index.ts";
 
@@ -168,6 +168,14 @@ export interface WaWords {
   willPassOn(words: string): string;
   leaveDay(date: IsoDate, today: IsoDate): string;
   fromTo(a: string, b: string): string;
+  /** Food left over, read back before it goes in the fridge: a line for each dish, then what is finished. */
+  leftAsk(lines: string[], gone: string): string;
+  leftAmount(a: FridgeAmount): string;
+  leftSaved: string;
+  /** "Khana bacha hai", with no dish named. */
+  leftWhat: string;
+  leftWhich(words: string): string;
+  leftAgain: string;
 }
 
 const SPICE_HI: Record<Spice, string> = { mild: "kam teekha", medium: "medium teekha", hot: "zyada teekha" };
@@ -298,6 +306,12 @@ const hinglish: WaWords = {
   willPassOn: (words) => `Ghar walon ko yeh bhi bata dein: "${words}".`,
   leaveDay: (date, today) => (daysBetween(today, date) === 2 ? "parso" : daysBetween(today, date) > 6 ? `${Number(date.slice(8))} tarikh` : hindiDay(date, today)),
   fromTo: (a, b) => `${a} se ${b} tak`,
+  leftAsk: (lines, gone) => [lines.length === 1 ? `${lines[0]} bacha hai.` : lines.length ? `yeh sab bacha hai:\n${lines.map((l) => `• ${l}`).join("\n")}\n` : "", gone ? `${gone} khatam.` : "", "Sahi hai ji?"].filter(Boolean).join(lines.length > 1 ? "\n" : " "),
+  leftAmount: (a) => (a.count ? `${a.count}` : a.people ? a.people === 1 ? "1 ka" : `${a.people} log ka` : a.level ? { little: "thoda", half: "aadha", lots: "kaafi" }[a.level] : ""),
+  leftSaved: "fridge mein likh liya. Shukriya ji!",
+  leftWhat: "kya kya bacha hai ji? Bol dijiye.",
+  leftWhich: (words) => `kaunsi ${words} ji?`,
+  leftAgain: "theek hai ji. Phir se bol dijiye, kya bacha hai?",
 };
 
 const capitalDay = (d: string) => d[0]!.toUpperCase() + d.slice(1);
@@ -437,6 +451,12 @@ const en: WaWords = {
   willPassOn: (words) => `I'll also tell the family: "${words}".`,
   leaveDay: (date, today) => (daysBetween(today, date) > 6 ? `on the ${ordinal(Number(date.slice(8)))}` : enDay(date, today)),
   fromTo: (a, b) => `from ${a} to ${b}`,
+  leftAsk: (lines, gone) => [lines.length === 1 ? `left over: ${lines[0]}.` : lines.length ? `this is left over:\n${lines.map((l) => `• ${l}`).join("\n")}\n` : "", gone ? `Finished: ${gone}.` : "", "Is that right?"].filter(Boolean).join(lines.length > 1 ? "\n" : " "),
+  leftAmount: (a) => (a.count ? `${a.count}` : a.people ? `for ${a.people}` : a.level ? { little: "a little", half: "half", lots: "a lot" }[a.level] : ""),
+  leftSaved: "added to the fridge. Thank you!",
+  leftWhat: "what is left over? Please say it.",
+  leftWhich: (words) => `which ${words}?`,
+  leftAgain: "okay. Please say again what is left over.",
 };
 
 export function waWords(l: CookLanguage | WaLanguage | null | undefined): WaWords {

@@ -333,6 +333,19 @@ function tokens(text: string, names: NameList, homeWords: Set<string>): Tok[] {
   return out;
 }
 
+/** One word of a note as the engine sees it, for readers of their own (leftovers/leftovers.ts). `item`: part of an item's name. */
+export interface Word { raw: string; roman: string; f: string; tag: string; item?: string; n?: number; stop?: boolean; q?: boolean }
+export function wordsWithRoles(text: string, items: NamedItem[], homeNameWords: string[] = []): Word[] {
+  const home = new Set(homeNameWords.flatMap((w) => [w.toLowerCase(), fold(w)]).filter((w) => w.length >= 3));
+  return tokens(text, nameList(items), home).flatMap((t) => {
+    const each = t.raw.split(" ");
+    return each.map((raw, i) => {
+      const last = i === each.length - 1;
+      return { raw, roman: romanWord(raw), f: fold(raw), tag: t.tag, ...(t.item && !t.guessed ? { item: t.item } : {}), ...(t.n !== undefined ? { n: t.n } : {}), ...(last && t.stop ? { stop: true } : {}), ...(last && t.q ? { q: true } : {}) };
+    });
+  });
+}
+
 // ---------- Small talk ----------
 
 /**

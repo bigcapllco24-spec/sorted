@@ -22,6 +22,7 @@ export function whatsappConfig(): WhatsAppConfig {
 }
 
 let itemsCache: CatalogItem[] | null = null;
+let dishesCache: CatalogItem[] | null = null;
 
 /** The server's own connection to the database. Never handed to the app. */
 export function serverClient() {
@@ -46,6 +47,14 @@ export function botDeps(): BotDeps {
         itemsCache = data as CatalogItem[];
       }
       return itemsCache;
+    },
+    async dishes() {
+      if (!dishesCache) {
+        const { data, error } = await db.from("dishes").select("id, name, name_hi");
+        if (error) throw error;
+        dishesCache = (data as { id: string; name: string; name_hi: string | null }[]).map((d) => ({ id: d.id, name: d.name, names: d.name_hi ? [d.name_hi] : [] }));
+      }
+      return dishesCache;
     },
     send: (phone, body, buttons, list) => (list && "video" in list ? sendVideo(wa, phone, body, list.video) : list ? sendList(wa, phone, body, list) : buttons?.length ? sendButtons(wa, phone, body, buttons) : sendText(wa, phone, body)),
     downloadAudio: (id) => downloadMedia(wa, id),

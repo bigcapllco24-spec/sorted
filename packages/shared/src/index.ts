@@ -85,6 +85,31 @@ export interface DishInMeal {
   left_out?: Ingredient[]; // the home asked to leave these out: she is told "X nahi"
 }
 
+/** How much is left over, only as far as the cook said it. */
+export interface FridgeAmount {
+  level: "little" | "half" | "lots" | null;
+  people: number | null; // "do logon ka"
+  count: number | null; // "chaar roti"
+}
+
+/** Cooked food the cook says is left. */
+export interface LeftoverFound {
+  name: string;
+  dish_id: string | null;
+  home_dish_id: Uuid | null;
+  cooked_on: IsoDate | null; // null: not a dish this home cooked since yesterday
+  meal: Meal | null;
+  amount: FridgeAmount;
+}
+
+/** One dish in the home's fridge, put there after the cook's yes. */
+export interface FridgeRow extends LeftoverFound {
+  id: Uuid;
+  added_at: IsoDateTime;
+  added_by: string | null; // the cook's name
+  good_until: IsoDateTime; // a day after it was cooked; it leaves the fridge by itself then
+}
+
 /** The family's view of a dish in a meal: also Sorted's own ingredients, and whether it was changed. */
 export interface FamilyDish extends DishInMeal {
   base?: Ingredient[]; // the dish's ingredients before this home's changes
@@ -179,6 +204,7 @@ export interface HomeFacts {
   approvals?: WeekApproval[];
   change_requests?: ChangeRequest[]; // asks to change food someone else approved
   thanks?: { this_month: number; mine_today: boolean | null } | null;
+  fridge?: FridgeRow[]; // leftovers, the oldest first
 }
 
 // ---------- What the home spent, and who paid ----------
