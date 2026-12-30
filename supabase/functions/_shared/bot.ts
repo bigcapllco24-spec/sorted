@@ -16,6 +16,8 @@ export interface CatalogItem {
 export interface BotDeps {
   rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T>;
   items(): Promise<CatalogItem[]>;
+  /** Every dish in the catalog, to read what the cook says is left over. */
+  dishes?(): Promise<CatalogItem[]>;
   send(phone: string, body: string, buttons: string[] | null, list?: WhatsAppList | { video: string } | null): Promise<{ ok: boolean; wa_id?: string; error?: string }>;
   downloadAudio?(mediaId: string): Promise<{ bytes: Uint8Array; mime: string }>;
   transcribe?(audio: Uint8Array, mime: string, hints: string[]): Promise<string>;
@@ -85,13 +87,15 @@ const MAX_ROUNDS = 10;
 export async function processQueue(deps: BotDeps): Promise<number> {
   let total = 0;
   let items: CatalogItem[] | null = null;
+  let dishes: CatalogItem[] | null = null;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const rows = await deps.rpc<Incoming[]>("bot_take_incoming", { p_limit: 10 });
     if (!rows.length) break;
     items ??= await deps.items();
+    dishes ??= (await deps.dishes?.()) ?? [];
     for (const m of rows) {
       try {
-        await processOne(deps, m, items);
+        await processOne(deps, m, items, dishes);
       } catch (e) {
         deps.log?.("message failed", m.id, e);
         await deps.rpc("bot_finish_incoming", { p_message: m.id, p_status: "failed", p_error: String((e as Error)?.message ?? e).slice(0, 500) });
@@ -125,9 +129,9 @@ async function homeNameFor(deps: BotDeps, phone: string): Promise<{ name: string
 }
 
 /** Things a cook often says are low that may not be in today's dishes, so speech to text hears "anda" or "egg". */
-const EVERYDAY_WORDS = ["anda", "egg", "doodh", "milk", "dahi", "bread", "atta", "chawal", "dal", "pyaz", "tamatar", "aloo", "tel", "namak", "chini", "chai patti", "less", "khatam"];
+const EVERYDAY_WORDS = ["anda", "egg", "doodh", "milk", "dahi", "bread", "atta", "chawal", "dal", "pyaz", "tamatar", "aloo", "tel", "namak", "chini", "chai patti", "less", "khatam", "bacha hai", "fridge mein", "sabzi", "roti"];
 
-async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
+async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[], dishes: CatalogItem[]) {
   const now = deps.now?.() ?? new Date();
   const who = await deps.rpc<CookRow>("bot_cook", { p_phone: m.phone });
   const homes = who.cook ? await loadHomes(deps, who.household_ids) : [];
@@ -138,7 +142,8 @@ async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
     if (!deps.downloadAudio || !deps.transcribe) throw new Error("voice notes are not set up yet (SARVAM_API_KEY)");
     const audio = await deps.downloadAudio(m.audio_path.slice("wa-media:".length));
     // Her homes' names and the ingredients she was asked about help it hear "Sharma" and "tamatar".
-    const hints = [...homes.map((h) => h.household.name), ...homes.flatMap((h) => h.meals.flatMap((x) => x.dishes.flatMap((d) => d.ingredients.map(spokenName)))), ...EVERYDAY_WORDS];
+    const recent = homes.flatMap((h) => h.meals.filter((x) => Math.abs(now.getTime() - Date.parse(x.date)) < 2 * 86_400_000).flatMap((x) => x.dishes.map((d) => d.name)));
+    const hints = [...homes.map((h) => h.household.name), ...new Set(recent), ...homes.flatMap((h) => h.meals.flatMap((x) => x.dishes.flatMap((d) => d.ingredients.map(spokenName)))), ...EVERYDAY_WORDS];
     text = await deps.transcribe(audio.bytes, audio.mime, hints);
   }
 
@@ -153,6 +158,8 @@ async function processOne(deps: BotDeps, m: Incoming, items: CatalogItem[]) {
     now,
     reading,
     voice: isVoice,
+    items,
+    dishes,
     welcome_video: deps.welcomeVideo,
   };
   const d: CookDecision = decideCook(input);
@@ -219,6 +226,9 @@ export async function carryOut(deps: Pick<BotDeps, "rpc" | "appUrl">, cookId: st
         break;
       case "dish_confirmed":
         await deps.rpc("bot_dish_confirmed", { p_household: a.household_id, p_meal: a.meal_id, p_position: a.position, p_confirmed: true });
+        break;
+      case "leftovers":
+        await deps.rpc("bot_save_leftovers", { p_household: a.household_id, p_left: a.left, p_gone: a.gone.map((x) => x.name) });
         break;
       case "login_link":
         if (cookId) login_url = loginUrl(deps.appUrl, await deps.rpc<string>("bot_login_link", { p_cook: cookId }));
