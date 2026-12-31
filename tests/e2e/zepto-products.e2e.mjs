@@ -1,6 +1,6 @@
 // Finding and choosing on Zepto, for a home that has bought Licious chicken before (no real orders): what
 // it buys comes first in both searches, a product's own page with others beside it, another pack, the page
-// behind that stays still, and an unpaid order that can still be added to.
+// behind that stays still, and an order left unpaid, whose things go back to the cart.
 // Needs a fresh dev stack started with ZEPTO_LICIOUS=1. SCREEN="360x780" runs it on another size.
 import { API, APP, PHONE, btn, homeName, homeOf, laterToAll, pull, setUpHome, sheet, strip, tab, walk } from "./lib.mjs";
 
@@ -171,26 +171,21 @@ await sees(cubes.locator(".zp-qty b", { hasText: "1" }), "and goes back to what 
 await page.context().setOffline(false);
 await page.waitForTimeout(500);
 
-// Start to paid, with something added while the order waited for its money.
-const hold = async () => {
-  const at = await page.getByRole("button", { name: /Hold to pay/ }).boundingBox();
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1500);
-  await page.mouse.up();
+// Start to paid, leaving once without paying.
+const payNow = async () => {
+  await btn(page, /^Pay ₹/).waitFor();
+  await page.waitForTimeout(700);
+  await btn(page, /^Pay ₹/).click();
 };
 const chips = btn(page, "Remove Chips");
 if (await chips.count()) await chips.click();
 await page.getByText("Chips").first().waitFor({ state: "detached" });
 await btn(page, /^See Zepto's bill/).click();
-await page.getByRole("button", { name: /Hold to pay/ }).waitFor();
+await btn(page, /^Pay ₹/).waitFor();
 await shot(page, "bill", true);
-await hold();
-await sees(page.getByText("Waiting for your payment"), "a held thumb places the order");
+await payNow();
+await sees(page.getByText("Waiting for your payment"), "one tap places the order");
 await btn(page, "Back").click();
-await sees(page.getByText(/is waiting to be paid/), "back is the cart, with the order on top");
-await shot(page, "unpaid", true);
-await btn(page, "Add or change things").click();
 await sees(cubes, "its things are back in the cart");
 await btn(page, "Add more things").click();
 await sees(page.getByRole("heading", { name: "Groceries" }), "and Groceries is a tap away");
@@ -199,13 +194,13 @@ await sees(page.getByRole("region", { name: "Meat and fish" }).locator(".g-tile"
 await shot(page, "aisle-meat");
 await strip(page).getByRole("link", { name: "View cart" }).click();
 await btn(page, /^See Zepto's bill/).click();
-await page.getByRole("button", { name: /Hold to pay/ }).waitFor();
-await hold();
+await payNow();
 await sees(page.getByText("Waiting for your payment"), "ordered again");
 await btn(page, "Back").click();
-await fetch(`${API}/fake-zepto/paid`, { method: "POST" }); // paid in the UPI app, without coming back to Pay
-await page.reload();
-await sees(page.getByText("Ticked off your list"), "the cart finds out by itself that it is paid");
+await fetch(`${API}/fake-zepto/paid`, { method: "POST" }); // paid in the UPI app after all
+await sees(cubes, "the things are back in the cart");
+await btn(page, /^See Zepto's bill/).click();
+await sees(page.getByText("Ticked off your list"), "asking for the bill again finds out that it is paid");
 await shot(page, "paid", true);
 await tab(page, "Groceries");
 await sees(strip(page).getByText(/^Paid ₹/), "and Groceries says so");

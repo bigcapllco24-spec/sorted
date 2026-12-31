@@ -323,9 +323,9 @@ await still("day1-7pm-cart");
 await wait(3000);
 
 await setClock(IST(1, "19:05"));
-await caption("Day 1 · Monday, 7:05 PM", "Priya checks the bill and pays", ["Sorted reads the real Zepto bill first and names anything in the cart it didn't add.", "Pay needs a held thumb, never a quick tap. Zepto brings it in minutes."], "Sorted never orders by itself. A person always pays.");
+await caption("Day 1 · Monday, 7:05 PM", "Priya checks the bill and pays", ["Sorted reads the real Zepto bill first and names anything in the cart it didn't add.", "One tap on Pay, then her UPI app. Zepto brings it in minutes."], "Sorted never orders by itself. A person always pays.");
 await tap(app.getByRole("button", { name: "See Zepto's bill" }));
-await app.getByText("Hold to pay").first().waitFor({ timeout: 15000 }).catch(async (e) => {
+await app.getByText(/^Pay ₹/).first().waitFor({ timeout: 15000 }).catch(async (e) => {
   await page.screenshot({ path: join(OUT, "failed.png") });
   throw e;
 });
@@ -336,21 +336,7 @@ if (await chips.isVisible().catch(() => false)) {
   await wait(2000);
 }
 await still("day1-bill");
-const hold = app.getByRole("button", { name: /Hold to pay/ });
-await hold.scrollIntoViewIfNeeded();
-const hb = await hold.boundingBox();
-await page.evaluate(([x, y]) => {
-  const d = document.createElement("div");
-  d.className = "tap";
-  d.style.left = `${x}px`;
-  d.style.top = `${y}px`;
-  document.body.appendChild(d);
-  setTimeout(() => d.remove(), 2200);
-}, [hb.x + hb.width / 2, hb.y + hb.height / 2]);
-await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
-await page.mouse.down();
-await wait(1700);
-await page.mouse.up();
+await tap(app.getByRole("button", { name: /^Pay ₹/ }));
 await app.getByText("Waiting for your payment").first().waitFor({ timeout: 15000 });
 await wait(2500);
 await fetch(`${API}/fake-zepto/paid`, { method: "POST" }); // Priya pays in her UPI app
@@ -431,7 +417,7 @@ await wait(1500);
 await still("day2-thursday-set");
 await wait(1500);
 
-await full("", "That's the whole loop", ["Day 1: plan tomorrow and the day after.", "Every day after: plan only the day after tomorrow.", "Rekha checks on each visit and says what's missing, by voice if that's easier. You say yes, it goes in your Zepto cart, and you hold Pay."], 7000);
+await full("", "That's the whole loop", ["Day 1: plan tomorrow and the day after.", "Every day after: plan only the day after tomorrow.", "Rekha checks on each visit and says what's missing, by voice if that's easier. You say yes, it goes in your Zepto cart, and you tap Pay."], 7000);
 
 const video = page.video();
 await ctx.close();

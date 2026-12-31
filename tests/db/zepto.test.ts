@@ -575,12 +575,93 @@ describe("paying", () => {
   });
 });
 
+describe("money that comes after the things went back to the cart", () => {
+  const order = async (id: string) => (await db.query("select status, watch_until, kept_lines from public.zepto_orders where id = $1", [id])).rows[0];
+  const cart = async () => Object.fromEntries((await facts()).lines.map((l: any) => [l.variant_id, l.quantity]));
+  const place = async () => {
+    await tap({ action: "quote" });
+    const o = await tap({ action: "pay" });
+    expect(o).toMatchObject({ ok: true, status: "awaiting_payment" });
+    return { id: o.order_id as string, zepto: zepto.orders[0]! };
+  };
+  const late = async (o: { zepto: { status: string } }) => void (o.zepto.status = "SUCCESS");
+
+  it("the next bill finds it: nothing new is ordered, and only what was paid for leaves the cart", async () => {
+    const before = await cart();
+    expect(before).toEqual({ "v-onion-1kg": 1, "v-potato-1kg": 1 });
+    const o = await place();
+    await tap({ action: "drop", order: o.id });
+    expect(await cart()).toEqual(before);
+    // One more onion since, and paneer, which the order didn't have.
+    const onion = (await facts()).lines.find((l: any) => l.variant_id === "v-onion-1kg");
+    await tap({ action: "qty", line: onion.id, quantity: 3 });
+    await tap({ action: "put", product: (await tap({ action: "search", q: "ketchup" })).products.find((p: any) => p.variantId === "v-ketchup"), quantity: 1 });
+    await tap({ action: "quote" }); // all of it is in Zepto's own cart again
+    expect(zepto.cart.get("v-potato-1kg")).toBe(1);
+    await late(o);
+    const made = zepto.orders.length;
+    const r = await tap({ action: "pay" });
+    expect(r).toMatchObject({ ok: false, code: "paid_before" });
+    expect(r.error).toMatch(/^Your earlier payment of ₹\d+ came through/);
+    expect(zepto.orders).toHaveLength(made);
+    expect(await cart()).toEqual({ "v-onion-1kg": 2, "v-ketchup": 1 });
+    expect(zepto.cart.get("v-onion-1kg")).toBe(2); // Zepto's own cart follows
+    expect(zepto.cart.has("v-potato-1kg")).toBe(false);
+    const f = await facts();
+    expect(f.order).toMatchObject({ id: o.id, status: "paid", placed_by: "Priya", placed_by_id: priyaM.id });
+    expect(f.order.items.map((i: any) => [i.wanted, i.quantity]).sort()).toEqual([["Onion", 1], ["Potato", 1]]);
+    expect((await db.query("select product_name from private.zepto_purchases where order_id = $1", [o.id])).rowCount).toBe(2);
+    expect((await db.query("select 1 from public.shopping_items where household_id = $1 and item_id in ('onion', 'potato') and bought_at is null and removed_at is null", [sharma])).rowCount).toBe(0);
+    expect((await events()).at(-1).title).toBe("Paid: Zepto is bringing 2 items");
+    // Dealt with once: the next bill is for what is left.
+    expect(await tap({ action: "quote" })).toMatchObject({ ok: true });
+  });
+
+  it("the worker finds it, and puts back a newer unpaid order of the same things", async () => {
+    const o = await place();
+    await tap({ action: "drop", order: o.id });
+    const second = await place();
+    await late(o);
+    await zeptoSweep(deps);
+    expect((await order(o.id)).status).toBe("paid");
+    expect((await order(second.id)).status).toBe("failed");
+    expect(await cart()).toEqual({ "v-gobi": 1 }); // from the list, by the same worker (it is always evening here)
+    expect((await facts()).order.id).toBe(o.id);
+    // Both paid: both are said and kept, never hidden.
+    await late(second);
+    await zeptoSweep(deps);
+    expect((await order(second.id)).status).toBe("paid");
+    expect((await events()).slice(-2).map((e: any) => e.title)).toEqual(["Paid: Zepto is bringing 2 items", "Paid: Zepto is bringing 2 items"]);
+  });
+
+  it("an order that ran out by itself is watched too, for 30 minutes, and Zepto being away stops nothing", async () => {
+    await tap({ action: "put", product: (await tap({ action: "search", q: "potato" })).products[0], quantity: 1 });
+    const o = await place();
+    await db.query("update public.zepto_orders set created_at = now() - interval '31 minutes' where id = $1", [o.id]);
+    await zeptoSweep(deps);
+    expect((await order(o.id)).status).toBe("failed");
+    zepto.broken = "check_payment_status";
+    expect(await tap({ action: "quote" })).toMatchObject({ ok: true });
+    zepto.broken = null;
+    await db.query("update public.zepto_orders set watch_until = now() - interval '1 second' where id = $1", [o.id]);
+    await late(o);
+    await zeptoSweep(deps);
+    expect((await order(o.id)).status).toBe("failed");
+    await db.query("update public.zepto_orders set watch_until = now() + interval '1 minute' where id = $1", [o.id]);
+    await zeptoSweep(deps);
+    expect((await order(o.id)).status).toBe("paid");
+    for (const q of ["zepto_srv_order_drop($1, 'x')", "zepto_srv_late_paid($1, 'x')", "zepto_srv_orders_dropped($1)"]) expect(await refused(db, priya, `select public.${q}`, [o.id])).toMatch(/permission denied/);
+    // The cart the tests after this one start from.
+    for (const q of ["onion", "potato"]) await tap({ action: "put", product: (await tap({ action: "search", q })).products.find((p: any) => /-1kg$/.test(p.variantId)), quantity: 1, wanted: q });
+  });
+});
+
 describe("two phones, and answers that never come", () => {
   const orders = () => zepto.orders.length;
   const waiting = async () => (await db.query("select id from public.zepto_orders where household_id = $1 and status = 'awaiting_payment'", [sharma])).rows.map((r) => r.id);
   const open = async () => (await facts()).lines.map((l: any) => l.wanted).sort();
 
-  it("two phones holding Pay together make one order", async () => {
+  it("two phones tapping Pay together make one order", async () => {
     // Each phone's tap runs on its own connection, as it does live.
     const other = new pg.Client({ host: "localhost", port: Number(process.env.SORTED_PG_PORT ?? 54329), user: "postgres", database: "sorted_zepto" });
     await other.connect();

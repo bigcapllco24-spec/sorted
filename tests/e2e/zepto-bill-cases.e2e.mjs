@@ -58,7 +58,7 @@ const bill = async (ls = null) => {
   lines = ls;
   await page.goto(`${APP}/zepto`);
   await btn(page, /^See Zepto's bill/).click();
-  await page.getByText(/^Hold to pay/).waitFor();
+  await page.getByText(/^Pay ₹/).waitFor();
   await page.waitForTimeout(2500); // prices for the suggestions
 };
 const quiet = async (what) => ok((await help.count()) === 0, what);
@@ -96,7 +96,7 @@ await bill();
 await sees(budget.getByText("₹30 over"), "₹30 over after this order, said calmly");
 ok((await help.getByRole("button").count()) === 0, "nothing more is offered");
 await sees(help.getByText(/If this can wait/), "only that waiting saves the fees");
-ok(await page.getByText("Hold to pay ₹130").isVisible(), "and they can still pay");
+ok(await page.getByText("Pay ₹130").isVisible(), "and they can still pay");
 await shot(page, "over", true);
 
 // Sold out at the last moment: Zepto refuses the curd, the rest goes in, and it isn't offered again.

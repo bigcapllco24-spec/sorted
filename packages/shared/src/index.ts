@@ -505,6 +505,7 @@ export interface ZeptoOrderFacts {
   bill: { label: string; paise: number }[];
   pay_link: string | null;
   placed_by: string | null;
+  placed_by_id: Uuid | null;
   created_at: IsoDateTime;
   paid_at: IsoDateTime | null;
   items: { name: string; pack: string | null; quantity: number; price_paise: number; wanted: string; list_row: Uuid | null }[];

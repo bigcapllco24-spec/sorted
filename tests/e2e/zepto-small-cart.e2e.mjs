@@ -54,7 +54,7 @@ await btn(page, "Back").click();
 await page.reload();
 
 await btn(page, /^See Zepto's bill/).click();
-await sees(page.getByText("Hold to pay ₹130"), "the same bill: ₹67 became ₹130");
+await sees(page.getByText("Pay ₹130"), "the same bill: ₹67 became ₹130");
 await sees(help.getByText("₹63 of this ₹130 is Zepto's fees"), "the bill says how much of it is fees");
 await sees(help.getByText(/Add about ₹132 more and delivery may be free, and the small cart fee may go too/), "and what would end them");
 ok((await page.locator(".zp-line").filter({ hasText: "Free delivery" }).count()) === 0, "no Free delivery beside a delivery fee");
