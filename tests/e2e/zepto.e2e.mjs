@@ -331,11 +331,19 @@ ok((await db.query("select status from public.zepto_orders where id = $1", [plac
 await db.query("update public.zepto_orders set placed_by = $2, placed_by_name = 'Priya' where id = $1", [placed.id, placed.placed_by]);
 await page.reload();
 // No internet for the first try: said, with a way to try again.
-await page.route("**/functions/v1/zepto", (r) => (r.request().postData()?.includes('"drop"') ? r.abort() : r.continue()));
+// Refused inside the page, as above: Safari's engine doesn't show the test what a request says.
+await page.evaluate(() => {
+  const real = window.fetch;
+  window.realFetch = real;
+  window.fetch = async (url, init) => {
+    if (typeof init?.body === "string" && init.body.includes('"action":"drop"')) throw new TypeError("Load failed");
+    return real(url, init);
+  };
+});
 await strip(page).getByRole("link", { name: "View cart" }).click();
 await see(/aren't back in the cart yet/, "with no internet it says the things aren't back yet");
 await shot(page, "not-back-yet", true);
-await page.unroute("**/functions/v1/zepto");
+await page.evaluate(() => void (window.fetch = window.realFetch));
 await btn(page, "Try again").click();
 await sees(page.locator(".zp-item").getByText("Cauliflower"), "and Try again puts them back");
 
