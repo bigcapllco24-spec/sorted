@@ -17,12 +17,11 @@ const cartSays = async (words) => {
   await strip(page).getByText(words).first().waitFor();
   ok(true, `the strip says ${words}`);
 };
-const hold = async () => {
-  const box = await page.getByRole("button", { name: /Hold to pay/ }).boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1500);
-  await page.mouse.up();
+/** Pay, one tap. Not in the first moment the bill is there: that tap is left over from the button before it. */
+const payNow = async () => {
+  await btn(page, /^Pay ₹/).waitFor();
+  await page.waitForTimeout(700);
+  await btn(page, /^Pay ₹/).click();
 };
 
 const HOME = homeName("Mehra");
@@ -208,14 +207,22 @@ await shot(page, "bill-with-extras", true);
 await btn(page, "Remove Chips").click();
 await page.getByText("Also in your Zepto cart").waitFor({ state: "detached" });
 ok(true, "one tap takes it out");
-await page.getByRole("button", { name: /Hold to pay/ }).waitFor();
+await btn(page, /^Pay ₹/).waitFor();
 await shot(page, "bill", true);
-await page.getByRole("button", { name: /Hold to pay/ }).click();
-await see("Keep your thumb on it to pay", "a quick tap says to hold");
-await page.waitForTimeout(500);
 const orders = async () => (await db.query("select status, total_paise from public.zepto_orders where household_id = $1 order by created_at", [home.id])).rows;
-ok((await orders()).length === 0, "and orders nothing");
-await page.waitForTimeout(2500); // the button's words go back
+await btn(page, "Back").click();
+// A quick second tap where "See Zepto's bill" was: the bill is there, and nothing is ordered.
+await page.evaluate(() => {
+  const seen = new MutationObserver(() => {
+    const pay = [...document.querySelectorAll("button")].find((b) => /^Pay ₹/.test(b.textContent));
+    if (pay) (seen.disconnect(), pay.click(), (window.tappedPay = true));
+  });
+  seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+});
+await btn(page, /^See Zepto's bill/).click();
+await page.waitForFunction(() => window.tappedPay);
+await page.waitForTimeout(1500);
+ok((await orders()).length === 0 && (await btn(page, /^Pay ₹/).isVisible()), "a double tap on the button before it orders nothing");
 // Zepto may have the order but its answer never came: said once, and not blamed on someone else at home.
 const answers = { pay: { ok: false, code: "pay_unsure", error: "Zepto didn't say whether it took the order. Look in the Zepto app before you pay again." }, quote: { ok: false, code: "paying", error: "Someone at home is paying right now." } };
 // Answered inside the page: Safari's engine doesn't show the test what a request to the server says.
@@ -227,7 +234,7 @@ await page.evaluate((answers) => {
     return said ? new Response(JSON.stringify(said), { headers: { "content-type": "application/json" } }) : real(url, init);
   };
 }, answers);
-await hold();
+await payNow();
 await see(/didn't say whether it took the order/, "no clear answer is said");
 ok((await page.getByText(/didn't say whether it took the order/).count()) === 1, "once");
 await shot(page, "not-confirmed", true);
@@ -237,11 +244,12 @@ await see(/still hasn't said whether it took your order/, "asked again too soon:
 ok((await page.getByText("Someone at home is paying").count()) === 0, "not someone else paying");
 await page.evaluate(() => void (window.fetch = window.realFetch));
 await btn(page, /^See Zepto's bill/).click();
-await page.getByRole("button", { name: /Hold to pay/ }).waitFor();
-await hold();
-await see("Waiting for your payment", "a held thumb places the order");
+await payNow();
+await see("Waiting for your payment", "one tap on Pay places the order");
 ok((await orders()).length === 1, "one order");
 await shot(page, "pay", true);
+await page.reload(); // a phone may throw the page away while the person is in the UPI app
+await see("Waiting for your payment", "still about paying after the page is loaded again");
 await fetch(`${API}/fake-zepto/paid`, { method: "POST" }); // the person pays in their UPI app
 await see("Ticked off your list", "the screen turns to paid by itself");
 await shot(page, "paid", true);
@@ -284,30 +292,74 @@ await shot(page, "cart-added-by-cook", true);
 
 // An order left unpaid must not take over "View cart": new things open the cart, with a note.
 await btn(page, /^See Zepto's bill/).click();
-await page.getByRole("button", { name: /Hold to pay/ }).waitFor();
-await hold();
+await payNow();
 await see("Waiting for your payment", "a second order waits for payment");
 await btn(page, "Back").click();
-await see(/is waiting to be paid/, "back is the cart, with the order on top");
-await shot(page, "cart-only-unpaid");
+await sees(page.locator(".zp-item").getByText("Cauliflower"), "back is the cart, with its things in it");
+ok((await page.getByText(/waiting to be paid/).count()) === 0 && (await btn(page, /^See Zepto's bill/).isEnabled()), "nothing in between: the next tap is the bill again");
+await shot(page, "cart-after-not-paying", true);
+await btn(page, /^See Zepto's bill/).click();
+await payNow();
+await see("Waiting for your payment", "paying again");
+await page.goBack(); // the phone's back
+await sees(page.locator(".zp-item").getByText("Cauliflower"), "the phone's back is the cart too");
+await btn(page, /^See Zepto's bill/).click();
+await payNow();
+await see("Waiting for your payment", "and again");
+await btn(page, /^Not paying now/).click();
+await sees(page.locator(".zp-item").getByText("Cauliflower"), "so is Not paying now");
+
+// The app was closed while paying: Groceries shows the cart, and opening it puts the things back.
+await btn(page, /^See Zepto's bill/).click();
+await payNow();
+await see("Waiting for your payment", "an order, and the app is closed");
+await page.evaluate(() => sessionStorage.clear());
+await page.goto(`${APP}/groceries`);
+await sees(strip(page).getByText("Not paid yet"), "Groceries says it isn't paid");
+await shot(page, "groceries-not-paid");
+// Someone else at home placed it: looking at the cart takes nothing away from them.
+const placed = (await db.query("select id, placed_by from public.zepto_orders where household_id = $1 and status = 'awaiting_payment'", [home.id])).rows[0];
+await db.query("update public.zepto_orders set placed_by = null, placed_by_name = 'Rahul' where id = $1", [placed.id]);
+await page.reload();
+await strip(page).getByRole("link", { name: "View cart" }).click();
+await see(/Ordered by Rahul/, "someone else's order is still theirs to pay");
+await shot(page, "pay-someone-elses", true);
 await btn(page, "Back").click();
-await tab(page, "Groceries");
-await sees(strip(page).getByText(/^₹\d+ waiting to be paid/), "Groceries says so");
+await page.waitForURL(/groceries/);
+await page.waitForTimeout(1000);
+ok((await db.query("select status from public.zepto_orders where id = $1", [placed.id])).rows[0].status === "awaiting_payment", "and leaving it changes nothing");
+await db.query("update public.zepto_orders set placed_by = $2, placed_by_name = 'Priya' where id = $1", [placed.id, placed.placed_by]);
+await page.reload();
+// No internet for the first try: said, with a way to try again.
+// Refused inside the page, as above: Safari's engine doesn't show the test what a request says.
+await page.evaluate(() => {
+  const real = window.fetch;
+  window.realFetch = real;
+  window.fetch = async (url, init) => {
+    if (typeof init?.body === "string" && init.body.includes('"action":"drop"')) throw new TypeError("Load failed");
+    return real(url, init);
+  };
+});
+await strip(page).getByRole("link", { name: "View cart" }).click();
+await see(/aren't back in the cart yet/, "with no internet it says the things aren't back yet");
+await shot(page, "not-back-yet", true);
+await page.evaluate(() => void (window.fetch = window.realFetch));
+await btn(page, "Try again").click();
+await sees(page.locator(".zp-item").getByText("Cauliflower"), "and Try again puts them back");
+
+// The money of an order that was put back comes after all: nothing is bought twice.
+await btn(page, "Add more things").click();
 await page.locator(".g-aisles").getByRole("button", { name: "Vegetables" }).click();
 await btn(aisle, "Add Potato").click();
-await cartSays("1 item, ₹32");
+await cartSays("2 items, ₹77");
 await page.waitForTimeout(2500);
-ok((await strip(page).boundingBox()).y < height, "the cart bar shows in an aisle opened from far down the page");
 await strip(page).getByRole("link", { name: "View cart" }).click();
-await sees(page.getByRole("heading", { name: "Your cart" }), "View cart opens the cart, not the unpaid order");
-await see(/is waiting to be paid/, "with the order to pay on top");
-await sees(page.locator(".zp-item").getByText("Potato"), "and the new thing in it");
-await shot(page, "cart-with-unpaid-order", true);
-await btn(page, /^Pay ₹/).click();
-await see("Waiting for your payment", "Pay opens the order");
-await btn(page, "Back").click();
-await btn(page, "Add or change things").click();
-await sees(page.locator(".zp-item").getByText("Cauliflower"), "dropping it puts its things back");
-await sees(page.locator(".zp-item").getByText("Potato"), "beside what was added since");
-await shot(page, "cart-after-drop", true);
+await fetch(`${API}/fake-zepto/paid`, { method: "POST" });
+const before = (await orders()).length;
+await btn(page, /^See Zepto's bill/).click();
+await see(/^Your earlier payment of ₹\d+ came through/, "a late payment is noticed before a new bill");
+ok((await page.locator(".zp-item").getByText("Cauliflower").count()) === 0, "what was paid for is out of the cart");
+await sees(page.locator(".zp-item").getByText("Potato"), "what was added since stays");
+ok((await orders()).length === before, "and nothing new was ordered");
+await shot(page, "late-payment", true);
 await w.done();

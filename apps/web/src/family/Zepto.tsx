@@ -1,7 +1,7 @@
 // Ordering from Zepto, drawn to the approved mockups: Connect Zepto (09), the cart Sorted filled (26),
 // choose any brand (27), Zepto's bill and paying (28), and paid (29). Sorted fills the home's own
 // Zepto cart with what the list is short of; anyone at home can add, remove or swap; Zepto's own
-// bill is shown, fees and all; and nothing is ordered until someone holds the Pay button.
+// bill is shown, fees and all; and nothing is ordered until someone taps Pay on that bill.
 // Money goes straight to Zepto.
 //
 // Where the mockups show more than Zepto's connection can do, the screen says what is true:
@@ -127,8 +127,20 @@ export function useDisconnect(household: string, onError: (why: string) => void)
   };
 }
 
-/** When this phone last held Pay and Zepto gave no clear answer, for each home. */
+/** When this phone last tapped Pay and Zepto gave no clear answer, for each home. */
 const unsureAt = new Map<string, number>();
+
+/** The order this phone went off to pay, so that a page the phone reloads meanwhile is still about paying. */
+const PAYING = "sorted.zepto-paying";
+const payingNow = () => {
+  try {
+    return sessionStorage.getItem(PAYING) ?? "";
+  } catch {
+    return "";
+  }
+};
+/** For this long, only the person who placed an order can leave it. After that, opening the cart puts it back for anyone. */
+const THEIRS_FOR = 10 * 60_000;
 
 type View = { at: "cart" } | { at: "pay"; quote: ZeptoQuoteFacts } | { at: "address" };
 
@@ -143,13 +155,27 @@ export function Zepto() {
   const [view, setView] = useState<View>({ at: "cart" });
   const [orderMore, setOrderMore] = useState(false);
   const [justIn, setJustIn] = useState(false); // connecting Zepto right now: it ends on "You're all set"
-  const [owed, setOwed] = useState(""); // they held Pay, and this earlier order is still to be paid
+  const [owed, setOwedNow] = useState(payingNow); // they tapped Pay, and this order is still to be paid
+  const setOwed = (id: string) => {
+    setOwedNow(id);
+    try {
+      if (id) sessionStorage.setItem(PAYING, id);
+      else sessionStorage.removeItem(PAYING);
+    } catch {
+      /* private browsing: only a reload forgets it */
+    }
+  };
   const home = () => goBack(nav, "/");
   const cart = () => setView({ at: "cart" });
-  // The bill and the address open inside this page: the phone's back returns to the cart.
-  useBackCloses(cart, view.at !== "cart" && Boolean(z?.lines.length || view.at === "address"));
+  const waiting = z?.order?.status === "awaiting_payment" ? z.order : null;
+  // Opening the cart puts an unpaid order back in it, except one that someone else is paying now.
+  const mine = Boolean(waiting && (waiting.placed_by_id === f?.me?.id || Date.now() - Date.parse(waiting.created_at) > THEIRS_FOR));
+  const lines = z?.lines.length ?? 0;
+  const paying = Boolean(waiting && (owed === waiting.id || (!lines && (view.at === "pay" || !mine))));
+  const toCart = () => (cart(), setOwed(""));
+  // The bill, paying and the address open inside this page: the phone's back returns to the cart.
+  useBackCloses(toCart, view.at === "address" || (view.at === "pay" && lines > 0) || (paying && (mine || lines > 0)));
   if (!f || !z) return <div className="page">{zq.error ? <div className="error">{friendlyError(zq.error)}</div> : null}</div>;
-  const waiting = z.order?.status === "awaiting_payment" ? z.order : null;
   const paid = paidLately(z.order);
   let body: ReactNode;
   if (!z.connected || z.needs_signin) body = <Connect f={f} z={z} failed={signin === "failed"} onBack={home} onTry={() => setJustIn(true)} onDone={() => setParams({}, { replace: true })} />;
@@ -165,10 +191,8 @@ export function Zepto() {
         )}
       </AllSet>
     );
-  // An unpaid order takes the screen when Pay was just held, or when they asked for it. Otherwise the
-  // cart opens, with the order on top: pay it, or add to it.
-  else if (waiting && ((view.at === "pay" && !z.lines.length) || owed === waiting.id || params.get("order") === "waiting"))
-    body = <PayNow f={f} order={waiting} onBack={() => (cart(), setOwed(""), setParams({}, { replace: true }))} />;
+  // An order takes the screen while it is being paid. Leaving it is the cart, with its things back in it.
+  else if (waiting && paying) body = <PayNow f={f} order={waiting} onBack={mine || lines ? toCart : home} onDropped={toCart} />;
   else if (paid && !z.lines.length && !orderMore) body = <Paid f={f} order={paid} onMore={() => setOrderMore(true)} />;
   else if (view.at === "pay" && z.lines.length) body = <Pay f={f} z={z} quote={view.quote} onBack={cart} onOwed={(id) => (cart(), setOwed(id))} />;
   else
@@ -178,9 +202,7 @@ export function Zepto() {
         z={z}
         onBack={home}
         go={setView}
-        note={
-          waiting && <Unpaid household={f.household.id} order={waiting} onPay={() => setOwed(waiting.id)} />
-        }
+        back={mine ? waiting : null}
       />
     );
   // The ordering screens have no bottom bar, as in the mockups: one job, and nothing moving under the thumb.
@@ -570,49 +592,25 @@ function lineAsk(l: ZeptoLine): { item_id: string | null; name: string } {
   return kind ? { ...ask, name: nameWithKind(l.wanted.split(",")[0]!, kind) } : ask;
 }
 
-/** An order that waits for its money, on top of the cart. Paid from another phone, or a moment ago: Zepto is asked. */
-function Unpaid({ household, order, onPay }: { household: string; order: ZeptoOrderFacts; onPay: () => void }) {
+/** Nobody paid: the order's things go back in the cart by themselves. Zepto is asked first, so one that was paid is Paid. */
+function usePutBack(household: string, order: ZeptoOrderFacts | null) {
   const refresh = useRefreshZepto();
-  const [busy, setBusy] = useState(false);
-  const [dropped, setDropped] = useState<string | null>(null);
-  useEffect(() => {
-    const check = async () => {
-      if (document.visibilityState !== "visible") return;
-      const r = await zeptoTap<{ status: string }>(household, "check", { order: order.id });
-      if (r.ok && r.status !== "awaiting_payment") await refresh();
-    };
-    void check();
-    document.addEventListener("visibilitychange", check);
-    return () => document.removeEventListener("visibilitychange", check);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [household, order.id]);
-  const drop = async () => {
-    setBusy(true);
-    const r = await zeptoTap(household, "drop", { order: order.id });
-    if (!r.ok) setDropped(r.error);
+  const [failed, setFailed] = useState<string | null>(null);
+  const id = order?.id;
+  const put = async () => {
+    setFailed(null);
+    const r = await zeptoTap(household, "drop", { order: id });
+    if (!r.ok) return setFailed(r.error);
     await refresh();
-    setBusy(false);
   };
-  const n = order.items.length;
-  return (
-    <div className="zp-unpaid" role="region" aria-label="An order to pay">
-      <span>
-        <b>{paiseText(order.total_paise)} is waiting to be paid</b>
-        <br />
-        <span className="zp-sub">
-          {n} item{n === 1 ? "" : "s"}. Nothing is on its way yet.
-        </span>
-      </span>
-      <button className="zp-btn" onClick={onPay}>
-        Pay {paiseText(order.total_paise)}
-      </button>
-      <button className="zp-btn ghost" disabled={busy} onClick={drop}>
-        {busy ? "Putting them back…" : "Add or change things"}
-      </button>
-      <span className="zp-sub">Changing puts the things back in this cart. After that, don't pay the old link.</span>
-      <ErrorNote error={dropped} />
-    </div>
-  );
+  const asked = useRef(""); // once for each order, also when React runs this twice in development
+  useEffect(() => {
+    if (!id || asked.current === id) return;
+    asked.current = id;
+    void put();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return { failed: id ? failed : null, again: put };
 }
 
 /** What opens over the cart: the search, a product, or another pack for a line. Knows the shelves only while open. */
@@ -627,7 +625,9 @@ function Over({ f, z, find, card, line, onClose, onSwap, onLine, onLook, onAll, 
   return <ProductPage key={card.variantId} shop={shop} p={card} from={from} onClose={() => onLook(null)} onAll={onAll} onCart={() => onLook(null)} />;
 }
 
-function Cart({ f, z, onBack, go, note }: { f: HomeFacts; z: ZeptoFacts; onBack: () => void; go: (v: View) => void; note?: ReactNode }) {
+/** `back`: an unpaid order whose things are on their way back into this cart. */
+function Cart({ f, z, onBack, go, back }: { f: HomeFacts; z: ZeptoFacts; onBack: () => void; go: (v: View) => void; back: ZeptoOrderFacts | null }) {
+  const putBack = usePutBack(f.household.id, back);
   const { tap, busy, error, setError } = useTap(f.household.id);
   const toast = useToast();
   const cart = useCartEdits(f.household.id, z.lines);
@@ -730,7 +730,20 @@ function Cart({ f, z, onBack, go, note }: { f: HomeFacts; z: ZeptoFacts; onBack:
   return (
     <>
       <ZTop title="Your cart" onBack={onBack} tag />
-      {note}
+      {back && (
+        <div className="zp-card pad" role="status">
+          {putBack.failed ? (
+            <>
+              <span>Your things aren't back in the cart yet. {putBack.failed}</span>
+              <button className="zp-btn ghost" onClick={() => void putBack.again()}>
+                Try again
+              </button>
+            </>
+          ) : (
+            <span>Putting your things back in the cart…</span>
+          )}
+        </div>
+      )}
       <button className="g-box" onClick={() => setParams({ find: "" })}>
         <Find /> Add something else
       </button>
@@ -745,7 +758,7 @@ function Cart({ f, z, onBack, go, note }: { f: HomeFacts; z: ZeptoFacts; onBack:
           </button>
         </div>
       )}
-      {(kinds > 0 || !note) && (
+      {(kinds > 0 || !back) && (
       <div className="zp-card">
         {kinds === 0 && (
           <div className="zp-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
@@ -807,7 +820,7 @@ function Cart({ f, z, onBack, go, note }: { f: HomeFacts; z: ZeptoFacts; onBack:
           <Next />
         </button>
       )}
-      {uncovered.length > 0 && !(note && kinds === 0) && (
+      {uncovered.length > 0 && !back && (
         <button className={`zp-btn${z.lines.length ? " ghost" : ""}`} disabled={busy !== null} onClick={build}>
           {busy === "build" ? "Looking on Zepto…" : z.lines.length ? `Add ${uncovered.length} more from your list` : "Build cart from my list"}
         </button>
@@ -825,11 +838,11 @@ function Cart({ f, z, onBack, go, note }: { f: HomeFacts; z: ZeptoFacts; onBack:
           </div>
           {/* Floats over the page, so the bill is one tap away however far down you are. */}
           <div className="zp-float">
-            <button className="zp-btn" disabled={busy !== null || billing} onClick={seeBill}>
+            <button className="zp-btn" disabled={busy !== null || billing || back !== null} onClick={seeBill}>
               {busy === "quote" || billing ? "Asking Zepto for the bill…" : `See Zepto's bill · ${paiseText(total)}`}
             </button>
           </div>
-          <p className="zp-cap">Nothing is ordered until you hold the Pay button on the bill.</p>
+          <p className="zp-cap">Nothing is ordered until you tap Pay on the bill.</p>
         </>
       )}
       <p className="zp-cap">
@@ -874,52 +887,8 @@ export function perUnit(p: { pack: string | null; name: string; pricePaise: numb
 }
 // ---------- Zepto's bill, and paying (mockup 28) ----------
 
-/** Nothing is paid without a thumb held on the button for a little over a second. */
-function HoldButton({ label, busyLabel, busy, onHeld }: { label: string; busyLabel: string; busy: boolean; onHeld: () => void }) {
-  const [holding, setHolding] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stop = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    setHolding(false);
-  };
-  const [quick, setQuick] = useState(false); // let go too soon: say what to do instead of nothing
-  useEffect(() => {
-    if (!quick) return;
-    const t = setTimeout(() => setQuick(false), 2500);
-    return () => clearTimeout(t);
-  }, [quick]);
-  const start = () => {
-    if (busy || timer.current) return;
-    setQuick(false);
-    setHolding(true);
-    timer.current = setTimeout(() => {
-      stop();
-      onHeld();
-    }, 1200);
-  };
-  useEffect(() => stop, []);
-  return (
-    <button
-      className={`zp-btn zp-hold${holding ? " holding" : ""}`}
-      disabled={busy}
-      onPointerDown={start}
-      onPointerUp={() => {
-        if (timer.current) setQuick(true);
-        stop();
-      }}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !e.repeat && start()}
-      onKeyUp={stop}
-      onBlur={stop}
-    >
-      <span className="fill" />
-      <span className="t">{busy ? busyLabel : quick ? "Keep your thumb on it to pay" : label}</span>
-    </button>
-  );
-}
+/** Pay takes the place of the button that was tapped to get the bill: a double tap there must not order. */
+const TAP_REST = 600;
 
 function Pay({ f, z, quote, onBack, onOwed }: { f: HomeFacts; z: ZeptoFacts; quote: ZeptoQuoteFacts; onBack: () => void; onOwed: (order: string) => void }) {
   const { tap, busy, error } = useTap(f.household.id);
@@ -931,14 +900,19 @@ function Pay({ f, z, quote, onBack, onOwed }: { f: HomeFacts; z: ZeptoFacts; quo
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
   }, [q]);
-  const [notPaid, setNotPaid] = useState<string | null>(null); // why holding Pay didn't place the order
+  const [notPaid, setNotPaid] = useState<string | null>(null); // why Pay didn't place the order
   const [unsure, setUnsure] = useState(false); // Zepto may have the order: Pay is not offered again here
   const again = async () => {
     const r = await tap<{ quote: ZeptoQuoteFacts }>("quote");
     if (r) setQ(r.quote);
     return r?.quote ?? null;
   };
+  const shown = useRef(0); // when this bill came on the screen
+  useEffect(() => {
+    shown.current = Date.now();
+  }, [q]);
   const pay = async () => {
+    if (Date.now() - shown.current < TAP_REST) return;
     setNotPaid(null);
     const was = q.total_paise;
     let why = "";
@@ -950,7 +924,7 @@ function Pay({ f, z, quote, onBack, onOwed }: { f: HomeFacts; z: ZeptoFacts; quo
       unsureAt.set(f.household.id, Date.now());
     }
     if (code === "pay_unsure" || code === "paying") return setNotPaid(why); // no new bill: it would fill Zepto's cart again
-    // Said until they hold Pay again: the new bill must not slip in without a word.
+    // Said until they tap Pay again: the new bill must not slip in without a word.
     const now = await again();
     setNotPaid(`Nothing was ordered. ${why}${now && now.total_paise !== was ? ` It was ${paiseText(was)}, now ${paiseText(now.total_paise)}.` : ""}`);
   };
@@ -1115,7 +1089,9 @@ function Pay({ f, z, quote, onBack, onOwed }: { f: HomeFacts; z: ZeptoFacts; quo
             Back to cart
           </button>
         ) : left > 0 ? (
-          <HoldButton label={`Hold to pay ${paiseText(q.total_paise)}`} busyLabel={busy === "pay" ? "Placing the order…" : "Asking Zepto…"} busy={busy !== null || adding !== null} onHeld={pay} />
+          <button className="zp-btn" disabled={busy !== null || adding !== null} onClick={pay}>
+            {busy === "pay" ? "Placing the order…" : busy !== null || adding !== null ? "Asking Zepto…" : `Pay ${paiseText(q.total_paise)}`}
+          </button>
         ) : (
           <button className="zp-btn" disabled={busy !== null} onClick={again}>
             {busy ? "Asking Zepto…" : "Get Zepto's bill again"}
@@ -1127,8 +1103,8 @@ function Pay({ f, z, quote, onBack, onOwed }: { f: HomeFacts; z: ZeptoFacts; quo
   );
 }
 
-/** The order is placed and waits for the UPI payment. Asks Zepto every 4 seconds whether it came. */
-function PayNow({ f, order, onBack }: { f: HomeFacts; order: ZeptoOrderFacts; onBack: () => void }) {
+/** The order is placed and waits for the UPI payment. Asks Zepto every 4 seconds whether it came. `onBack` leaves it; `onDropped`: they said they aren't paying now. */
+function PayNow({ f, order, onBack, onDropped }: { f: HomeFacts; order: ZeptoOrderFacts; onBack: () => void; onDropped: () => void }) {
   const refresh = useRefreshZepto();
   const refreshKitchen = useRefreshKitchen();
   const [qr, setQr] = useState<string | null>(null);
@@ -1136,6 +1112,7 @@ function PayNow({ f, order, onBack }: { f: HomeFacts; order: ZeptoOrderFacts; on
   const drop = async () => {
     setDropping(true);
     await zeptoTap(f.household.id, "drop", { order: order.id });
+    onDropped(); // first, so an old bill never shows for a moment
     await refresh();
     setDropping(false);
   };
@@ -1238,7 +1215,7 @@ function PayNow({ f, order, onBack }: { f: HomeFacts; order: ZeptoOrderFacts; on
       <button className="zp-btn ghost" disabled={dropping} onClick={drop}>
         {dropping ? "Putting it back…" : "Not paying now · back to cart"}
       </button>
-      <p className="zp-cap">Money goes from you straight to Zepto. If nobody pays in 30 minutes, the order is dropped and the things go back to the cart. Once you drop an order, don't pay its old link.</p>
+      <p className="zp-cap">Money goes from you straight to Zepto. Leave without paying and your things go back in the cart. After that, don't pay this link or QR code.</p>
     </>
   );
 }

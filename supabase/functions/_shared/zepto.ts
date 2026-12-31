@@ -16,6 +16,7 @@ import {
   kindOf,
   kindOfProduct,
   nameWithKind,
+  paiseText,
   pickProduct,
   quoteGood,
   rankProducts,
@@ -508,6 +509,7 @@ async function act(d: ZeptoDeps, household: string, member: Member, body: Body):
       if (!cart.length) throw new Sorry("The cart is empty.");
       // While an order is being placed its things may already have left Zepto's cart: putting them back would buy them twice.
       if (await d.rpc<boolean>("zepto_srv_paying", { p_household: household })) throw new Sorry("Someone at home is paying right now.", "paying");
+      await settleDropped(d, household);
       const { bill, others } = await withZepto(d, household, async (z) => {
         // Look in the real Zepto cart first. Sorted's own things must be there in the same numbers
         // (put right if not), and anything else in it is named on the bill, never hidden in the total.
@@ -566,6 +568,7 @@ async function act(d: ZeptoDeps, household: string, member: Member, body: Body):
     case "pay": {
       // One phone at a time: whoever is first has the home's Pay for a few minutes, and everything
       // below (the cart, the bill) is read after that, so two phones never make two orders.
+      await settleDropped(d, household);
       const key = crypto.randomUUID();
       const claim = await d.rpc<{ busy: boolean; order: string | null }>("zepto_srv_pay_claim", { p_household: household, p_key: key });
       if (claim.order) return { order_id: claim.order, already: true };
@@ -615,8 +618,9 @@ async function act(d: ZeptoDeps, household: string, member: Member, body: Body):
       return { status: await checkOrder(d, o) };
     }
 
-    // "Not paying now": the unpaid order is dropped at once and its things go back to the cart,
-    // the same as when nobody pays for 30 minutes. If Zepto already has the money, it is paid.
+    // They left without paying: the unpaid order is dropped at once and its things go back to the
+    // cart, the same as when nobody pays for 30 minutes. If Zepto already has the money, it is paid.
+    // Money that comes after this is still noticed (settleDropped).
     case "drop": {
       const o = (await d.rpc<{ id: string; household_id: string; zepto_order_id: string }[]>("zepto_srv_orders_waiting", {})).find((x) => x.household_id === household && x.id === str(body.order));
       if (!o) return { status: "settled" };
@@ -627,7 +631,7 @@ async function act(d: ZeptoDeps, household: string, member: Member, body: Body):
         /* Zepto didn't answer: the order is still dropped here */
       }
       if (status === "awaiting_payment") {
-        await d.rpc("zepto_srv_order_status", { p_order: o.id, p_status: "failed", p_zepto_status: `Dropped by ${member.name}` });
+        await d.rpc("zepto_srv_order_drop", { p_order: o.id, p_why: `Put back by ${member.name}` });
         status = "failed";
       }
       return { status };
@@ -649,6 +653,31 @@ async function checkOrder(d: ZeptoDeps, o: { id: string; household_id: string; z
   const status = readOrderStatus(z.status);
   if (status !== "awaiting_payment") await d.rpc("zepto_srv_order_status", { p_order: o.id, p_status: status, p_zepto_status: z.status });
   return status;
+}
+
+type Dropped = { id: string; household_id: string; zepto_order_id: string };
+
+/**
+ * An order put back in the cart may still be paid: the UPI app was slow, or its old link was used.
+ * Then it is a paid order, and its things leave the cart, Zepto's own cart too. Returns what was paid.
+ */
+async function latePaid(d: ZeptoDeps, o: Dropped): Promise<number | null> {
+  const z = await withZepto(d, o.household_id, (zepto) => zepto.order(o.zepto_order_id));
+  if (readOrderStatus(z.status) !== "paid") return null;
+  const r = await d.rpc<{ total_paise: number; changed: Line[] } | null>("zepto_srv_late_paid", { p_order: o.id, p_zepto_status: z.status });
+  if (!r) return null;
+  // Not done: the next bill names them as things that aren't from this order.
+  if (r.changed.length) await withZepto(d, o.household_id, (zepto) => zepto.setCart(r.changed.map((l) => change(l, l.quantity)))).catch((e) => d.log?.("zepto late payment: cart", o.id, e instanceof Error ? e.message : e));
+  return r.total_paise;
+}
+
+/** Before a new bill or a new order: was the last one, put back in the cart, paid after all? Then nothing is bought twice. */
+async function settleDropped(d: ZeptoDeps, household: string): Promise<void> {
+  let paid = 0;
+  for (const o of await d.rpc<Dropped[]>("zepto_srv_orders_dropped", { p_household: household })) {
+    paid += (await latePaid(d, o).catch((e) => (d.log?.("zepto late payment", o.id, e instanceof Error ? e.message : e), null))) ?? 0;
+  }
+  if (paid) throw new Sorry(`Your earlier payment of ${paiseText(paid)} came through, so those things are out of this cart.`, "paid_before");
 }
 
 // ---------- The every-minute worker ----------
@@ -704,6 +733,14 @@ export async function zeptoSweep(d: ZeptoDeps): Promise<{ filled: number; topped
       out.checked++;
     } catch (e) {
       d.log?.("zepto order check failed", o.id, e instanceof Error ? e.message : e);
+    }
+  }
+  // Before today's unpaid ones are put back, those put back earlier are asked about again.
+  for (const o of (await d.rpc<Dropped[]>("zepto_srv_orders_dropped", {})).slice(0, 10)) {
+    try {
+      await latePaid(d, o);
+    } catch (e) {
+      d.log?.("zepto late payment", o.id, e instanceof Error ? e.message : e);
     }
   }
   await d.rpc("zepto_srv_expire_orders", { p_checked: looked });

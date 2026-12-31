@@ -1,7 +1,7 @@
 // Groceries: what the cook asked for, the rest of the list, and what else may be finished, each with
 // its photo and price from Zepto near this home. A plus puts it in the cart, and the strip above the
 // tabs opens the cart. Aisles and search are for everything else. Looking never orders: nothing is
-// bought until someone holds Pay on Zepto's bill.
+// bought until someone taps Pay on Zepto's bill.
 //
 // A home that isn't on Zepto uses the same page as its shopping list; prices come when it connects.
 import { useState, useSyncExternalStore } from "react";
@@ -359,7 +359,6 @@ function cartStrip(shop: Shop, onPrices: () => void) {
     const auto = cart.lines.filter((l) => l.added_by === "Sorted").length;
     return (
       <Strip
-        kicker={waiting && <Link to="/zepto?order=waiting">Pay Zepto {paiseText(waiting.total_paise)} for your last order</Link>}
         title={
           <span className="g-dk">
             <Stack things={pics.slice(-3).map((p) => ({ image: p.image, t: { item_id: p.item, shelf: null } as Thing }))} />
@@ -373,7 +372,7 @@ function cartStrip(shop: Shop, onPrices: () => void) {
       />
     );
   }
-  if (waiting) return <Strip title={`${paiseText(waiting.total_paise)} waiting to be paid`} sub="Pay it, or add more to it" act={pill("/zepto", "View cart")} />;
+  if (waiting) return <Strip title={`${things(waiting.items.length)}, ${paiseText(waiting.total_paise)}`} sub="Not paid yet" act={pill("/zepto", "View cart")} />;
   const paid = paidLately(z.order);
   if (linked && paid) return <Strip title={`Paid ${paiseText(paid.total_paise)}`} sub="Zepto is on the way" act={pill("/zepto", "See order")} />;
   if (!z.connected && INVITE && shop.toBuy.size)
